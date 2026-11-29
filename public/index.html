@@ -80,8 +80,8 @@
       player.add(eye);
     }
     scene.add(player);
-   // ---------- TESTE v3 ----------
-console.log("TESTE v3: código carregado");
+   // ---------- TESTE v4 ----------
+console.log("TESTE v4: código carregado");
 
 const controlo = new THREE.Mesh(
   new THREE.BoxGeometry(1, 1, 1),
@@ -97,17 +97,12 @@ loader.load(
     const espada = gltf.scene;
     espada.traverse((o) => {
       if (o.isMesh) {
-        const g = o.geometry;
-        console.log("Malha:", o.name,
-          "| vértices:", g.attributes.position.count,
-          "| índices:", g.index ? g.index.count : "nenhum",
-          "| visível:", o.visible);
-        o.material = new THREE.MeshBasicMaterial({ color: 0x00ff00, side: THREE.DoubleSide });
+        o.material = new THREE.MeshBasicMaterial({ color: 0xff00ff, side: THREE.DoubleSide });
         o.frustumCulled = false;
       }
     });
-    espada.scale.setScalar(2);
-    espada.position.set(3, 0, 0);
+    espada.scale.setScalar(3);
+    espada.position.set(-3, 0, 0);
     scene.add(espada);
     console.log("Espada adicionada à cena");
   },
