@@ -67,6 +67,10 @@
     scene.add(edge);
 
     // ---------- Espadas (katana) ----------
+    // Curvatura da lâmina: negativo = a ponta curva para CIMA, positivo = a ponta curva para BAIXO
+    // (se ficar ao contrário do que queres, troca o sinal)
+    const CURVA_LAMINA = -0.15;
+
     const RARIDADES = {
       comum:    { lamina: 0x7d8da6, cabo: 0x1f3fb5, detalhe: 0xd9962b, brilho: 0 },
       rara:     { lamina: 0x4aa8ff, cabo: 0x0f6e5c, detalhe: 0xc8d4e8, brilho: 0.15 },
@@ -126,7 +130,7 @@
       const colar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.06, 8), matOuro);
       colar.position.y = 0.21;
 
-      const lamina = new THREE.Mesh(criarLaminaCurva(0.85, 0.07, 0.15, 0.022), matLamina);
+      const lamina = new THREE.Mesh(criarLaminaCurva(0.85, 0.07, CURVA_LAMINA, 0.022), matLamina);
       lamina.position.y = 0.24;
 
       espada.add(remate, tsuba, colar, lamina);
@@ -220,8 +224,8 @@
     const player = new THREE.Group();
     scene.add(player);
 
-    const ANGULO_BRACO_D = 1.2;    // braço da espada à frente, ao nível da barriga
-    const LADO_BRACO_D = -0.81;    // braço puxado para o centro do corpo (a mão fica ao meio)
+    const ANGULO_BRACO_D = 1.2;    // braço da espada à frente (maior = mão mais alta)
+    const LADO_BRACO_D = -0.25;    // braço da espada ligeiramente para o centro
     let boneco = null;
     let raridadeAtual = "comum";
     let skinAtual = 0;
@@ -300,25 +304,14 @@
       return null;
     }
 
-    // Orienta a espada no espaço do corpo (fio sempre virado para a direção do corte)
-    // e faz a mão esquerda agarrar o cabo, um pouco atrás da mão direita.
+    // Orienta a espada no espaço do corpo (o fio vai sempre à frente no corte)
     const EIXO_X = new THREE.Vector3(1, 0, 0);
-    const BAIXO = new THREE.Vector3(0, -1, 0);
     const Q_ROLL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
     const _q = new THREE.Quaternion();
-    const _dir = new THREE.Vector3();
-    const _alvo = new THREE.Vector3();
-    const _v = new THREE.Vector3();
 
-    function posicionarEspadaEBracos(a) {
+    function posicionarEspada(a) {
       _q.setFromAxisAngle(EIXO_X, a).multiply(Q_ROLL);
       boneco.espada.quaternion.copy(boneco.bracoD.quaternion).invert().multiply(_q);
-
-      _dir.set(0, Math.cos(a), Math.sin(a));
-      _alvo.set(0, -0.55, 0).applyQuaternion(boneco.bracoD.quaternion).add(boneco.bracoD.position);
-      _alvo.addScaledVector(_dir, -0.13);
-      _v.copy(_alvo).sub(boneco.bracoE.position).normalize();
-      boneco.bracoE.quaternion.setFromUnitVectors(BAIXO, _v);
     }
 
     let velX = 0, velZ = 0;
@@ -373,13 +366,14 @@
       player.position.y += vy * dt;
       if (player.position.y <= 0) { player.position.y = 0; vy = 0; onGround = true; }
 
-      // animação de andar (pernas; os braços seguram a espada)
+      // animação de andar
       const balanco = (vel > 0.5 && onGround) ? Math.sin(animT) * 0.8 : 0;
       const suave = (parte, alvo) => { parte.rotation.x += (alvo - parte.rotation.x) * 0.35; };
       suave(boneco.pernaD, balanco);
       suave(boneco.pernaE, -balanco);
+      suave(boneco.bracoE, -balanco * 0.9);   // braço esquerdo livre, balança ao andar
 
-      // ataque / guarda
+      // ataque / guarda (só a mão direita segura a espada)
       let anguloLamina = REPOUSO.lamina;
       if (atacando) {
         tAtaque += dt;
@@ -397,7 +391,7 @@
         boneco.bracoD.rotation.z += (LADO_BRACO_D - boneco.bracoD.rotation.z) * 0.35;
         anguloLamina = REPOUSO.lamina;
       }
-      posicionarEspadaEBracos(anguloLamina);
+      posicionarEspada(anguloLamina);
 
       // câmara em terceira pessoa
       const target = player.position.clone();
