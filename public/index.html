@@ -80,22 +80,20 @@
       player.add(eye);
     }
     scene.add(player);
-    // ---------- Espada ----------
+    // ---------- Espada (teste) ----------
 const loader = new GLTFLoader();
 loader.load(
   "models/espada_comum.glb",
   (gltf) => {
-    console.log("Espada carregada!", gltf);
+    console.log("Espada carregada!");
     const espada = gltf.scene;
-    espada.position.set(0.7, 1, -0.3);
-    espada.rotation.x = -0.4;
-    espada.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    espada.scale.setScalar(3);
+    espada.position.set(2, 0, 0);
     player.add(espada);
   },
   undefined,
   (erro) => console.error("Erro ao carregar a espada:", erro)
 );
-
     // ---------- Controlos ----------
     const keys = {};
     addEventListener("keydown", (e) => (keys[e.code] = true));
