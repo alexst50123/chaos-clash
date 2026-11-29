@@ -286,6 +286,109 @@ addEventListener("mousedown", (e) => {
   }
 });
 
+const REPOUSO  = { braco: ANGULO_BRACO_D, lamina: -2.3 };  // lâmina a apontar para baixo
+const PREPARAR = { braco: 3.3, lamina: 0.9 };              // braço no alto, lâmina para trás
+const GOLPE    = { braco: 1.2, lamina: -2.4 };             // corte, lâmina virada para baixo
+const mix = (a, b, k) => a + (b - a) * k;
+const entre = (de, para, k) => ({ braco: mix(de.braco, para.braco, k), lamina: mix(de.lamina, para.lamina, k) });
+
+function poseAtaque(t) {
+  if (t < 0.18) return entre(REPOUSO, PREPARAR, 1 - Math.pow(1 - t / 0.18, 2));   // levantar
+  if (t < 0.32) return entre(PREPARAR, GOLPE, Math.pow((t - 0.18) / 0.14, 2));     // cortar
+  if (t < 0.60) { const k = (t - 0.32) / 0.28; return entre(GOLPE, REPOUSO, k * k * (3 - 2 * k)); } // voltar
+  return null;
+}
+
+let velX = 0, velZ = 0;
+
+function loop() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  let mx = 0, mz = 0;
+  if (keys.KeyW) mz += 1;
+  if (keys.KeyS) mz -= 1;
+  if (keys.KeyD) mx += 1;
+  if (keys.KeyA) mx -= 1;
+
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  let dx = fx * mz + rx * mx;
+  let dz = fz * mz + rz * mx;
+  const len = Math.hypot(dx, dz);
+  let alvoVX = 0, alvoVZ = 0;
+  if (len > 0) {
+    dx /= len; dz /= len;
+    alvoVX = dx * SPEED;
+    alvoVZ = dz * SPEED;
+  }
+
+  // aceleração suave (a direção não muda de repente)
+  const acel = 1 - Math.exp(-12 * dt);
+  velX += (alvoVX - velX) * acel;
+  velZ += (alvoVZ - velZ) * acel;
+  player.position.x += velX * dt;
+  player.position.z += velZ * dt;
+
+  const vel = Math.hypot(velX, velZ);
+  if (vel > 0.5) {
+    // vira o corpo suavemente para onde se está a mover
+    const alvo = Math.atan2(-velX, -velZ);
+    let diff = alvo - player.rotation.y;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));   // caminho mais curto
+    player.rotation.y += diff * (1 - Math.exp(-14 * dt));
+    animT += dt * (vel / SPEED) * 11;
+  }
+
+  const dist = Math.hypot(player.position.x, player.position.z);
+  if (dist > ARENA_RADIUS - 0.5) {
+    const k = (ARENA_RADIUS - 0.5) / dist;
+    player.position.x *= k;
+    player.position.z *= k;
+  }
+
+  if (keys.Space && onGround) { vy = JUMP; onGround = false; }
+  vy -= GRAVITY * dt;
+  player.position.y += vy * dt;
+  if (player.position.y <= 0) { player.position.y = 0; vy = 0; onGround = true; }
+
+  // animação de andar
+  const balanco = (vel > 0.5 && onGround) ? Math.sin(animT) * 0.8 : 0;
+  const suave = (parte, alvo) => { parte.rotation.x += (alvo - parte.rotation.x) * 0.35; };
+  suave(boneco.pernaD, balanco);
+  suave(boneco.pernaE, -balanco);
+  suave(boneco.bracoE, -balanco * 0.9);
+
+  // ataque
+  if (atacando) {
+    tAtaque += dt;
+    const p = poseAtaque(tAtaque);
+    if (p) {
+      boneco.bracoD.rotation.x = p.braco;
+      boneco.espada.rotation.x = p.lamina - p.braco;
+    } else {
+      atacando = false;
+    }
+  }
+  if (!atacando) {
+    suave(boneco.bracoD, ANGULO_BRACO_D + balanco * 0.15);
+    boneco.espada.rotation.x = REPOUSO.lamina - boneco.bracoD.rotation.x;
+  }
+
+  // câmara em terceira pessoa
+  const target = player.position.clone();
+  target.y += 1.5;
+  camera.position.set(
+    target.x + Math.sin(yaw) * Math.cos(pitch) * CAM_DIST,
+    target.y + Math.sin(pitch) * CAM_DIST,
+    target.z + Math.cos(yaw) * Math.cos(pitch) * CAM_DIST
+  );
+  camera.lookAt(target);
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+loop();
+
 const REPOUSO  = { braco: ANGULO_BRACO_D, lamina: -0.15 };  // espada de pé
 const PREPARAR = { braco: 3.3, lamina: 0.9 };               // braço no alto, lâmina para trás
 const GOLPE    = { braco: 1.2, lamina: -2.4 };              // lâmina virada para baixo
