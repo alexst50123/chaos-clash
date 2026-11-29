@@ -200,7 +200,7 @@
       if (boneco) player.remove(boneco.grupo);
       boneco = criarBoneco(SKINS[skinAtual]);
       const espada = criarEspada(raridadeAtual);
-      espada.rotation.x = -Math.PI / 2;     // lâmina aponta para a frente
+      espada.rotation.x = -ANGULO_BRACO_D - 0.3;   // lâmina para cima, ligeiramente inclinada para a frente
       boneco.maoD.add(espada);
       boneco.bracoD.rotation.x = ANGULO_BRACO_D;
       player.add(boneco.grupo);
