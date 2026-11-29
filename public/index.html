@@ -1,16 +1,159 @@
 <!DOCTYPE html>
 <html lang="pt">
-<head><meta charset="UTF-8"><title>CHAOS CLASH</title></head>
+<head>
+  <meta charset="UTF-8">
+  <title>CHAOS CLASH</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #87ceeb; font-family: sans-serif; }
+    #info { position: fixed; top: 10px; left: 10px; color: #fff; background: rgba(0,0,0,.45);
+            padding: 8px 12px; border-radius: 8px; font-size: 14px; pointer-events: none; }
+  </style>
+</head>
 <body>
-  <h1>CHAOS CLASH</h1>
-  <button id="btn">Enviar</button>
-  <pre id="log"></pre>
-  <script>
-    const proto = location.protocol === "https:" ? "wss" : "ws";
-    const ws = new WebSocket(proto + "://" + location.host);
-    const log = document.getElementById("log");
-    ws.onmessage = (e) => log.textContent += e.data + "\n";
-    document.getElementById("btn").onclick = () => ws.send("Olá!");
+  <div id="info">Clica para jogar · WASD mover · Espaço saltar · Rato para olhar · Esc para largar o rato</div>
+
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+
+    // ---------- Cena ----------
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.Fog(0x87ceeb, 50, 140);
+
+    const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 500);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    // ---------- Luzes ----------
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa66, 1.0));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+    sun.position.set(20, 30, 10);
+    sun.castShadow = true;
+    sun.shadow.camera.left = -40;
+    sun.shadow.camera.right = 40;
+    sun.shadow.camera.top = 40;
+    sun.shadow.camera.bottom = -40;
+    scene.add(sun);
+
+    // ---------- Arena ----------
+    const ARENA_RADIUS = 30;
+    const ground = new THREE.Mesh(
+      new THREE.CylinderGeometry(ARENA_RADIUS, ARENA_RADIUS, 2, 48),
+      new THREE.MeshStandardMaterial({ color: 0x6bcf5f })
+    );
+    ground.position.y = -1;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const edge = new THREE.Mesh(
+      new THREE.TorusGeometry(ARENA_RADIUS, 0.4, 12, 64),
+      new THREE.MeshStandardMaterial({ color: 0xffd23f })
+    );
+    edge.rotation.x = Math.PI / 2;
+    scene.add(edge);
+
+    // ---------- Jogador ----------
+    const player = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.5, 1, 4, 12),
+      new THREE.MeshStandardMaterial({ color: 0xff8c1a })
+    );
+    body.position.y = 1;
+    body.castShadow = true;
+    player.add(body);
+
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+    for (const x of [-0.18, 0.18]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), eyeMat);
+      eye.position.set(x, 1.4, -0.45);
+      player.add(eye);
+    }
+    scene.add(player);
+
+    // ---------- Controlos ----------
+    const keys = {};
+    addEventListener("keydown", (e) => (keys[e.code] = true));
+    addEventListener("keyup", (e) => (keys[e.code] = false));
+
+    let yaw = 0;
+    let pitch = 0.35;
+    renderer.domElement.addEventListener("click", () => renderer.domElement.requestPointerLock());
+    addEventListener("mousemove", (e) => {
+      if (document.pointerLockElement !== renderer.domElement) return;
+      yaw -= e.movementX * 0.0025;
+      pitch += e.movementY * 0.0025;
+      pitch = Math.max(0.05, Math.min(1.2, pitch));
+    });
+
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    // ---------- Loop do jogo ----------
+    const SPEED = 9, GRAVITY = 30, JUMP = 12, CAM_DIST = 9;
+    let vy = 0;
+    let onGround = true;
+    const clock = new THREE.Clock();
+
+    function loop() {
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      // movimento relativo à câmara
+      let mx = 0, mz = 0;
+      if (keys.KeyW) mz += 1;
+      if (keys.KeyS) mz -= 1;
+      if (keys.KeyD) mx += 1;
+      if (keys.KeyA) mx -= 1;
+
+      const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+      const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+      let dx = fx * mz + rx * mx;
+      let dz = fz * mz + rz * mx;
+      const len = Math.hypot(dx, dz);
+      if (len > 0) {
+        dx /= len; dz /= len;
+        player.position.x += dx * SPEED * dt;
+        player.position.z += dz * SPEED * dt;
+        player.rotation.y = Math.atan2(-dx, -dz);
+      }
+
+      // limite da arena
+      const dist = Math.hypot(player.position.x, player.position.z);
+      if (dist > ARENA_RADIUS - 0.5) {
+        const k = (ARENA_RADIUS - 0.5) / dist;
+        player.position.x *= k;
+        player.position.z *= k;
+      }
+
+      // salto e gravidade
+      if (keys.Space && onGround) { vy = JUMP; onGround = false; }
+      vy -= GRAVITY * dt;
+      player.position.y += vy * dt;
+      if (player.position.y <= 0) { player.position.y = 0; vy = 0; onGround = true; }
+
+      // câmara em terceira pessoa
+      const target = player.position.clone();
+      target.y += 1.5;
+      camera.position.set(
+        target.x + Math.sin(yaw) * Math.cos(pitch) * CAM_DIST,
+        target.y + Math.sin(pitch) * CAM_DIST,
+        target.z + Math.cos(yaw) * Math.cos(pitch) * CAM_DIST
+      );
+      camera.lookAt(target);
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(loop);
+    }
+    loop();
   </script>
 </body>
 </html>
