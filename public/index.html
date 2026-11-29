@@ -234,14 +234,13 @@ function criarEspada(raridade = "comum") {
     let skinAtual = 0;
 
     function montarJogador() {
-      if (boneco) player.remove(boneco.grupo);
-      boneco = criarBoneco(SKINS[skinAtual]);
-      const espada = criarEspada(raridadeAtual);
-      espada.rotation.x = -ANGULO_BRACO_D - 0.6;   // lâmina inclinada para a frente, em posição de guarda
-      boneco.maoD.add(espada);
-      boneco.bracoD.rotation.x = ANGULO_BRACO_D;
-      player.add(boneco.grupo);
-    }
+  if (boneco) player.remove(boneco.grupo);
+  boneco = criarBoneco(SKINS[skinAtual]);
+  boneco.espada = criarEspada(raridadeAtual);
+  boneco.maoD.add(boneco.espada);
+  boneco.bracoD.rotation.x = ANGULO_BRACO_D;
+  player.add(boneco.grupo);
+}
     montarJogador();
 
     // ---------- Controlos ----------
@@ -277,7 +276,28 @@ function criarEspada(raridade = "comum") {
     let onGround = true;
     let animT = 0;
     const clock = new THREE.Clock();
+// ---------- Ataque: levanta a espada e corta para baixo ----------
+let atacando = false;
+let tAtaque = 0;
+addEventListener("mousedown", (e) => {
+  if (e.button === 0 && document.pointerLockElement === renderer.domElement && !atacando) {
+    atacando = true;
+    tAtaque = 0;
+  }
+});
 
+const REPOUSO  = { braco: ANGULO_BRACO_D, lamina: -0.15 };  // espada de pé
+const PREPARAR = { braco: 3.3, lamina: 0.9 };               // braço no alto, lâmina para trás
+const GOLPE    = { braco: 1.2, lamina: -2.4 };              // lâmina virada para baixo
+const mix = (a, b, k) => a + (b - a) * k;
+const entre = (de, para, k) => ({ braco: mix(de.braco, para.braco, k), lamina: mix(de.lamina, para.lamina, k) });
+
+function poseAtaque(t) {
+  if (t < 0.25) return entre(REPOUSO, PREPARAR, 1 - Math.pow(1 - t / 0.25, 2));  // levantar
+  if (t < 0.45) return entre(PREPARAR, GOLPE, Math.pow((t - 0.25) / 0.2, 2));     // cortar (rápido)
+  if (t < 0.85) { const k = (t - 0.45) / 0.4; return entre(GOLPE, REPOUSO, k * k * (3 - 2 * k)); } // voltar
+  return null;
+}
     function loop() {
       const dt = Math.min(clock.getDelta(), 0.05);
 
@@ -318,7 +338,20 @@ function criarEspada(raridade = "comum") {
       suave(boneco.pernaD, balanco);
       suave(boneco.pernaE, -balanco);
       suave(boneco.bracoE, -balanco * 0.9);
-      suave(boneco.bracoD, ANGULO_BRACO_D + balanco * 0.15);
+      if (atacando) {
+  tAtaque += dt;
+  const p = poseAtaque(tAtaque);
+  if (p) {
+    boneco.bracoD.rotation.x = p.braco;
+    boneco.espada.rotation.x = p.lamina - p.braco;
+  } else {
+    atacando = false;
+  }
+}
+if (!atacando) {
+  suave(boneco.bracoD, ANGULO_BRACO_D + balanco * 0.15);
+  boneco.espada.rotation.x = REPOUSO.lamina - boneco.bracoD.rotation.x;
+}
 
       // câmara em terceira pessoa
       const target = player.position.clone();
