@@ -220,7 +220,8 @@
     const player = new THREE.Group();
     scene.add(player);
 
-    const ANGULO_BRACO_D = 0.8;
+    const ANGULO_BRACO_D = 1.15;   // braço da espada à frente, ao nível da barriga
+    const LADO_BRACO_D = -0.35;    // braço puxado para o centro do corpo
     let boneco = null;
     let raridadeAtual = "comum";
     let skinAtual = 0;
@@ -231,6 +232,7 @@
       boneco.espada = criarEspada(raridadeAtual);
       boneco.maoD.add(boneco.espada);
       boneco.bracoD.rotation.x = ANGULO_BRACO_D;
+      boneco.bracoD.rotation.z = LADO_BRACO_D;
       player.add(boneco.grupo);
     }
     montarJogador();
@@ -279,11 +281,17 @@
       }
     });
 
-    const REPOUSO  = { braco: ANGULO_BRACO_D, lamina: -2.3 };  // lâmina a apontar para baixo
-    const PREPARAR = { braco: 3.3, lamina: 0.9 };              // braço no alto, lâmina para trás
-    const GOLPE    = { braco: 1.2, lamina: -2.4 };             // corte, lâmina virada para baixo
+    // braco = ângulo do braço à frente, lamina = direção da lâmina (0 = para cima, negativo = para a frente/baixo)
+    // lado = braço puxado para o centro
+    const REPOUSO  = { braco: ANGULO_BRACO_D, lamina: -0.3, lado: LADO_BRACO_D };  // guarda: lâmina para cima, na diagonal
+    const PREPARAR = { braco: 3.3, lamina: 0.9, lado: -0.1 };                      // braço no alto, lâmina para trás
+    const GOLPE    = { braco: 1.2, lamina: -2.4, lado: -0.2 };                     // corte, lâmina virada para baixo
     const mix = (a, b, k) => a + (b - a) * k;
-    const entre = (de, para, k) => ({ braco: mix(de.braco, para.braco, k), lamina: mix(de.lamina, para.lamina, k) });
+    const entre = (de, para, k) => ({
+      braco: mix(de.braco, para.braco, k),
+      lamina: mix(de.lamina, para.lamina, k),
+      lado: mix(de.lado, para.lado, k),
+    });
 
     function poseAtaque(t) {
       if (t < 0.18) return entre(REPOUSO, PREPARAR, 1 - Math.pow(1 - t / 0.18, 2));
@@ -357,13 +365,15 @@
         const p = poseAtaque(tAtaque);
         if (p) {
           boneco.bracoD.rotation.x = p.braco;
+          boneco.bracoD.rotation.z = p.lado;
           boneco.espada.rotation.x = p.lamina - p.braco;
         } else {
           atacando = false;
         }
       }
       if (!atacando) {
-        suave(boneco.bracoD, ANGULO_BRACO_D + balanco * 0.15);
+        suave(boneco.bracoD, REPOUSO.braco + balanco * 0.1);
+        boneco.bracoD.rotation.z += (REPOUSO.lado - boneco.bracoD.rotation.z) * 0.35;
         boneco.espada.rotation.x = REPOUSO.lamina - boneco.bracoD.rotation.x;
       }
 
