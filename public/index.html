@@ -80,16 +80,25 @@
       player.add(eye);
     }
     scene.add(player);
-    // ---------- Espada (teste) ----------
+    // ---------- Espada (diagnóstico) ----------
 const loader = new GLTFLoader();
 loader.load(
   "models/espada_comum.glb",
   (gltf) => {
-    console.log("Espada carregada!");
     const espada = gltf.scene;
+    let malhas = 0;
+    espada.traverse((o) => { if (o.isMesh) malhas++; });
+
+    const caixa = new THREE.Box3().setFromObject(espada);
+    const tam = new THREE.Vector3();
+    caixa.getSize(tam);
+    console.log("Malhas:", malhas, "| Tamanho:", tam.x.toFixed(2), tam.y.toFixed(2), tam.z.toFixed(2));
+
     espada.scale.setScalar(3);
     espada.position.set(2, 0, 0);
     player.add(espada);
+
+    scene.add(new THREE.BoxHelper(espada, 0xff0000));
   },
   undefined,
   (erro) => console.error("Erro ao carregar a espada:", erro)
