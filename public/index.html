@@ -12,12 +12,16 @@
 <body>
   <div id="info">Clica para jogar · WASD mover · Espaço saltar · Rato para olhar · Esc para largar o rato</div>
 
-  <script type="importmap">
-    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
-  </script>
+ <script type="importmap">
+  { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  } }
+</script>
 
   <script type="module">
     import * as THREE from "three";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
     // ---------- Cena ----------
     const scene = new THREE.Scene();
@@ -76,6 +80,15 @@
       player.add(eye);
     }
     scene.add(player);
+    // ---------- Espada ----------
+const loader = new GLTFLoader();
+loader.load("models/espada_comum.glb", (gltf) => {
+  const espada = gltf.scene;
+  espada.position.set(0.7, 1, -0.3);
+  espada.rotation.x = -0.4;
+  espada.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  player.add(espada);
+});
 
     // ---------- Controlos ----------
     const keys = {};
