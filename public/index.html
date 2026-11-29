@@ -80,35 +80,60 @@
       player.add(eye);
     }
     scene.add(player);
-   // ---------- TESTE v4 ----------
-console.log("TESTE v4: código carregado");
+ // ---------- Espadas ----------
+const RARIDADES = {
+  comum:    { lamina: 0x9aa0a8, detalhe: 0x5a3a1a },
+  rara:     { lamina: 0x3380ff, detalhe: 0xcfd3e6 },
+  epica:    { lamina: 0xa640f2, detalhe: 0xf2cc33 },
+  lendaria: { lamina: 0xffbf1a, detalhe: 0xe63319 },
+};
 
-const controlo = new THREE.Mesh(
-  new THREE.BoxGeometry(1, 1, 1),
-  new THREE.MeshBasicMaterial({ color: 0xff0000 })
-);
-controlo.position.set(-3, 0.5, 0);
-scene.add(controlo);
+function criarEspada(raridade = "comum") {
+  const cor = RARIDADES[raridade];
+  const espada = new THREE.Group();
 
-const loader = new GLTFLoader();
-loader.load(
-  "models/espada_comum.glb",
-  (gltf) => {
-    const espada = gltf.scene;
-    espada.traverse((o) => {
-      if (o.isMesh) {
-        o.material = new THREE.MeshBasicMaterial({ color: 0xff00ff, side: THREE.DoubleSide });
-        o.frustumCulled = false;
-      }
-    });
-    espada.scale.setScalar(3);
-    espada.position.set(-3, 0, 0);
-    scene.add(espada);
-    console.log("Espada adicionada à cena");
-  },
-  undefined,
-  (erro) => console.error("Erro ao carregar a espada:", erro)
-);
+  const matLamina  = new THREE.MeshStandardMaterial({ color: cor.lamina, metalness: 0.4, roughness: 0.35 });
+  const matDetalhe = new THREE.MeshStandardMaterial({ color: cor.detalhe, roughness: 0.6 });
+  const matCabo    = new THREE.MeshStandardMaterial({ color: 0x4d2b14, roughness: 0.8 });
+
+  const cabo = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.28, 8), matCabo);
+
+  const pomo = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), matDetalhe);
+  pomo.position.y = -0.15;
+
+  const guarda = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.07), matDetalhe);
+  guarda.position.y = 0.165;
+
+  const lamina = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.56, 0.036), matLamina);
+  lamina.position.y = 0.47;
+
+  const pontaGeo = new THREE.ConeGeometry(0.099, 0.15, 4);
+  pontaGeo.rotateY(Math.PI / 4);
+  pontaGeo.scale(1, 1, 0.257);
+  const ponta = new THREE.Mesh(pontaGeo, matLamina);
+  ponta.position.y = 0.825;
+
+  espada.add(cabo, pomo, guarda, lamina, ponta);
+  espada.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return espada;
+}
+
+// Espada na mão do boneco
+let espadaMao = criarEspada("comum");
+espadaMao.position.set(0.7, 1, -0.3);
+espadaMao.rotation.x = -0.4;
+player.add(espadaMao);
+
+// Teclas 1-4 trocam a raridade (para veres as cores)
+addEventListener("keydown", (e) => {
+  const mapa = { Digit1: "comum", Digit2: "rara", Digit3: "epica", Digit4: "lendaria" };
+  if (!mapa[e.code]) return;
+  player.remove(espadaMao);
+  espadaMao = criarEspada(mapa[e.code]);
+  espadaMao.position.set(0.7, 1, -0.3);
+  espadaMao.rotation.x = -0.4;
+  player.add(espadaMao);
+});
     // ---------- Controlos ----------
     const keys = {};
     addEventListener("keydown", (e) => (keys[e.code] = true));
