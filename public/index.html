@@ -220,8 +220,8 @@
     const player = new THREE.Group();
     scene.add(player);
 
-    const ANGULO_BRACO_D = 1.15;   // braço da espada à frente, ao nível da barriga
-    const LADO_BRACO_D = -0.35;    // braço puxado para o centro do corpo
+    const ANGULO_BRACO_D = 1.2;    // braço da espada à frente, ao nível da barriga
+    const LADO_BRACO_D = -0.81;    // braço puxado para o centro do corpo (a mão fica ao meio)
     let boneco = null;
     let raridadeAtual = "comum";
     let skinAtual = 0;
@@ -281,16 +281,16 @@
       }
     });
 
-    // braco = ângulo do braço à frente, lamina = direção da lâmina (0 = para cima, negativo = para a frente/baixo)
-    // lado = braço puxado para o centro
-    const REPOUSO  = { braco: ANGULO_BRACO_D, lamina: -0.3, lado: LADO_BRACO_D };  // guarda: lâmina para cima, na diagonal
-    const PREPARAR = { braco: 3.3, lamina: 0.9, lado: -0.1 };                      // braço no alto, lâmina para trás
-    const GOLPE    = { braco: 1.2, lamina: -2.4, lado: -0.2 };                     // corte, lâmina virada para baixo
+    // braco  = quanto o braço sobe à frente
+    // lamina = direção da lâmina no plano frente/cima:
+    //          0 = para cima, -1.57 = para a frente na horizontal, -3.14 = para baixo
+    const REPOUSO  = { braco: ANGULO_BRACO_D, lamina: -0.96 };  // guarda: lâmina para a frente e para cima (~35° acima da horizontal)
+    const PREPARAR = { braco: 3.3, lamina: 0.9 };               // espada no alto, lâmina para trás
+    const GOLPE    = { braco: 1.2, lamina: -2.4 };              // corte, lâmina virada para baixo
     const mix = (a, b, k) => a + (b - a) * k;
     const entre = (de, para, k) => ({
       braco: mix(de.braco, para.braco, k),
       lamina: mix(de.lamina, para.lamina, k),
-      lado: mix(de.lado, para.lado, k),
     });
 
     function poseAtaque(t) {
@@ -298,6 +298,27 @@
       if (t < 0.32) return entre(PREPARAR, GOLPE, Math.pow((t - 0.18) / 0.14, 2));
       if (t < 0.60) { const k = (t - 0.32) / 0.28; return entre(GOLPE, REPOUSO, k * k * (3 - 2 * k)); }
       return null;
+    }
+
+    // Orienta a espada no espaço do corpo (fio sempre virado para a direção do corte)
+    // e faz a mão esquerda agarrar o cabo, um pouco atrás da mão direita.
+    const EIXO_X = new THREE.Vector3(1, 0, 0);
+    const BAIXO = new THREE.Vector3(0, -1, 0);
+    const Q_ROLL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+    const _q = new THREE.Quaternion();
+    const _dir = new THREE.Vector3();
+    const _alvo = new THREE.Vector3();
+    const _v = new THREE.Vector3();
+
+    function posicionarEspadaEBracos(a) {
+      _q.setFromAxisAngle(EIXO_X, a).multiply(Q_ROLL);
+      boneco.espada.quaternion.copy(boneco.bracoD.quaternion).invert().multiply(_q);
+
+      _dir.set(0, Math.cos(a), Math.sin(a));
+      _alvo.set(0, -0.55, 0).applyQuaternion(boneco.bracoD.quaternion).add(boneco.bracoD.position);
+      _alvo.addScaledVector(_dir, -0.13);
+      _v.copy(_alvo).sub(boneco.bracoE.position).normalize();
+      boneco.bracoE.quaternion.setFromUnitVectors(BAIXO, _v);
     }
 
     let velX = 0, velZ = 0;
@@ -352,30 +373,31 @@
       player.position.y += vy * dt;
       if (player.position.y <= 0) { player.position.y = 0; vy = 0; onGround = true; }
 
-      // animação de andar
+      // animação de andar (pernas; os braços seguram a espada)
       const balanco = (vel > 0.5 && onGround) ? Math.sin(animT) * 0.8 : 0;
       const suave = (parte, alvo) => { parte.rotation.x += (alvo - parte.rotation.x) * 0.35; };
       suave(boneco.pernaD, balanco);
       suave(boneco.pernaE, -balanco);
-      suave(boneco.bracoE, -balanco * 0.9);
 
-      // ataque
+      // ataque / guarda
+      let anguloLamina = REPOUSO.lamina;
       if (atacando) {
         tAtaque += dt;
         const p = poseAtaque(tAtaque);
         if (p) {
           boneco.bracoD.rotation.x = p.braco;
-          boneco.bracoD.rotation.z = p.lado;
-          boneco.espada.rotation.x = p.lamina - p.braco;
+          boneco.bracoD.rotation.z = LADO_BRACO_D;
+          anguloLamina = p.lamina;
         } else {
           atacando = false;
         }
       }
       if (!atacando) {
-        suave(boneco.bracoD, REPOUSO.braco + balanco * 0.1);
-        boneco.bracoD.rotation.z += (REPOUSO.lado - boneco.bracoD.rotation.z) * 0.35;
-        boneco.espada.rotation.x = REPOUSO.lamina - boneco.bracoD.rotation.x;
+        suave(boneco.bracoD, REPOUSO.braco + balanco * 0.08);
+        boneco.bracoD.rotation.z += (LADO_BRACO_D - boneco.bracoD.rotation.z) * 0.35;
+        anguloLamina = REPOUSO.lamina;
       }
+      posicionarEspadaEBracos(anguloLamina);
 
       // câmara em terceira pessoa
       const target = player.position.clone();
