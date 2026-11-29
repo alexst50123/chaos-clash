@@ -80,7 +80,16 @@
       player.add(eye);
     }
     scene.add(player);
-   // ---------- Espada (teste de materiais) ----------
+   // ---------- TESTE v3 ----------
+console.log("TESTE v3: código carregado");
+
+const controlo = new THREE.Mesh(
+  new THREE.BoxGeometry(1, 1, 1),
+  new THREE.MeshBasicMaterial({ color: 0xff0000 })
+);
+controlo.position.set(-3, 0.5, 0);
+scene.add(controlo);
+
 const loader = new GLTFLoader();
 loader.load(
   "models/espada_comum.glb",
@@ -88,12 +97,19 @@ loader.load(
     const espada = gltf.scene;
     espada.traverse((o) => {
       if (o.isMesh) {
-        o.material = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
+        const g = o.geometry;
+        console.log("Malha:", o.name,
+          "| vértices:", g.attributes.position.count,
+          "| índices:", g.index ? g.index.count : "nenhum",
+          "| visível:", o.visible);
+        o.material = new THREE.MeshBasicMaterial({ color: 0x00ff00, side: THREE.DoubleSide });
+        o.frustumCulled = false;
       }
     });
-    espada.scale.setScalar(3);
-    espada.position.set(2, 0, 0);
-    player.add(espada);
+    espada.scale.setScalar(2);
+    espada.position.set(3, 0, 0);
+    scene.add(espada);
+    console.log("Espada adicionada à cena");
   },
   undefined,
   (erro) => console.error("Erro ao carregar a espada:", erro)
