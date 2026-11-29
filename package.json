@@ -1,0 +1,29 @@
+{
+  "name": "chaos-clash",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+ "scripts": {
+  "start": "node server.js",
+  "dev": "nodemon server.js"
+},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alexst50123/chaos-clash.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/alexst50123/chaos-clash/issues"
+  },
+  "homepage": "https://github.com/alexst50123/chaos-clash#readme",
+  "dependencies": {
+    "express": "^5.3.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
