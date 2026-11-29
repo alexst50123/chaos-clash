@@ -10,18 +10,17 @@
   </style>
 </head>
 <body>
-  <div id="info">Clica para jogar · WASD mover · Espaço saltar · Rato para olhar · Esc para largar o rato</div>
+  <div id="info">Clica para jogar · WASD mover · Espaço saltar · Rato olhar · 1-4 espada · 5-8 boneco</div>
 
- <script type="importmap">
-  { "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-  } }
-</script>
+  <script type="importmap">
+    { "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    } }
+  </script>
 
   <script type="module">
     import * as THREE from "three";
-    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
     // ---------- Cena ----------
     const scene = new THREE.Scene();
@@ -45,10 +44,10 @@
     sun.shadow.camera.top = 40;
     sun.shadow.camera.bottom = -40;
     scene.add(sun);
-    // Luz de preenchimento (do lado oposto ao sol)
-const fill = new THREE.DirectionalLight(0xffffff, 0.7);
-fill.position.set(-20, 15, -10);
-scene.add(fill);
+
+    const fill = new THREE.DirectionalLight(0xffffff, 0.7);
+    fill.position.set(-20, 15, -10);
+    scene.add(fill);
 
     // ---------- Arena ----------
     const ARENA_RADIUS = 30;
@@ -67,80 +66,156 @@ scene.add(fill);
     edge.rotation.x = Math.PI / 2;
     scene.add(edge);
 
+    // ---------- Espadas ----------
+    const RARIDADES = {
+      comum:    { lamina: 0x9aa0a8, detalhe: 0x5a3a1a },
+      rara:     { lamina: 0x3380ff, detalhe: 0xcfd3e6 },
+      epica:    { lamina: 0xa640f2, detalhe: 0xf2cc33 },
+      lendaria: { lamina: 0xffbf1a, detalhe: 0xe63319 },
+    };
+
+    function criarEspada(raridade = "comum") {
+      const cor = RARIDADES[raridade];
+      const espada = new THREE.Group();
+
+      const matLamina  = new THREE.MeshStandardMaterial({ color: cor.lamina, metalness: 0, roughness: 0.5 });
+      const matDetalhe = new THREE.MeshStandardMaterial({ color: cor.detalhe, roughness: 0.6 });
+      const matCabo    = new THREE.MeshStandardMaterial({ color: 0x4d2b14, roughness: 0.8 });
+
+      const cabo = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.28, 8), matCabo);
+      const pomo = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), matDetalhe);
+      pomo.position.y = -0.15;
+      const guarda = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.07), matDetalhe);
+      guarda.position.y = 0.165;
+      const lamina = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.56, 0.036), matLamina);
+      lamina.position.y = 0.47;
+
+      const pontaGeo = new THREE.ConeGeometry(0.099, 0.15, 4);
+      pontaGeo.rotateY(Math.PI / 4);
+      pontaGeo.scale(1, 1, 0.257);
+      const ponta = new THREE.Mesh(pontaGeo, matLamina);
+      ponta.position.y = 0.825;
+
+      espada.add(cabo, pomo, guarda, lamina, ponta);
+      espada.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      return espada;
+    }
+
+    // ---------- Boneco ----------
+    const SKINS = [
+      { roupa: 0xff8c1a, calcas: 0x5b3a1e, pele: 0xffd1a3, cabelo: 0x5a2d0c },
+      { roupa: 0x2f7bff, calcas: 0x24304f, pele: 0xf1b98a, cabelo: 0x1a1a1a },
+      { roupa: 0xe63946, calcas: 0x3a2a2a, pele: 0x8d5a3b, cabelo: 0xf2cc33 },
+      { roupa: 0x2fbf71, calcas: 0x2d4a3a, pele: 0xffe0bd, cabelo: 0xc0392b },
+    ];
+
+    function criarBoneco(skin) {
+      const grupo = new THREE.Group();
+      const mat = (cor) => new THREE.MeshStandardMaterial({ color: cor, roughness: 0.6 });
+      const matPele = mat(skin.pele);
+      const matRoupa = mat(skin.roupa);
+      const matCalcas = mat(skin.calcas);
+      const matCabelo = mat(skin.cabelo);
+      const matCouro = mat(0x3b2a1a);
+
+      // Pernas (o pivô fica na anca, para poderem balançar)
+      function fazerPerna(x) {
+        const pivo = new THREE.Group();
+        pivo.position.set(x, 0.6, 0);
+        const perna = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.5, 10), matCalcas);
+        perna.position.y = -0.25;
+        const bota = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.34), matCouro);
+        bota.position.set(0, -0.53, -0.04);
+        pivo.add(perna, bota);
+        grupo.add(pivo);
+        return pivo;
+      }
+      const pernaD = fazerPerna(0.17);
+      const pernaE = fazerPerna(-0.17);
+
+      // Corpo e cinto
+      const corpo = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.3, 4, 12), matRoupa);
+      corpo.scale.z = 0.75;
+      corpo.position.y = 0.95;
+      const cinto = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.08, 16), matCouro);
+      cinto.scale.z = 0.75;
+      cinto.position.y = 0.78;
+      grupo.add(corpo, cinto);
+
+      // Cabeça (a cara fica virada para -Z)
+      const cabeca = new THREE.Group();
+      cabeca.position.y = 1.62;
+      cabeca.add(new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 16), matPele));
+
+      const matBranco = mat(0xffffff);
+      const matPreto = mat(0x111111);
+      for (const x of [-0.14, 0.14]) {
+        const olho = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), matBranco);
+        olho.position.set(x, 0.04, -0.29);
+        const pupila = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), matPreto);
+        pupila.position.set(x, 0.04, -0.355);
+        cabeca.add(olho, pupila);
+      }
+
+      const cabelo = new THREE.Mesh(
+        new THREE.SphereGeometry(0.385, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+        matCabelo
+      );
+      cabelo.position.z = 0.03;
+      cabelo.rotation.x = 0.5;
+      cabeca.add(cabelo);
+      grupo.add(cabeca);
+
+      // Braços (o pivô fica no ombro) com uma mão em cada
+      function fazerBraco(x) {
+        const pivo = new THREE.Group();
+        pivo.position.set(x, 1.25, 0);
+        const braco = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.5, 10), matRoupa);
+        braco.position.y = -0.25;
+        const mao = new THREE.Group();
+        mao.position.y = -0.55;
+        mao.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), matPele));
+        pivo.add(braco, mao);
+        grupo.add(pivo);
+        return { pivo, mao };
+      }
+      const d = fazerBraco(0.4);
+      const e = fazerBraco(-0.4);
+
+      grupo.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+
+      return { grupo, cabeca, pernaD, pernaE, bracoD: d.pivo, maoD: d.mao, bracoE: e.pivo };
+    }
+
     // ---------- Jogador ----------
     const player = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.5, 1, 4, 12),
-      new THREE.MeshStandardMaterial({ color: 0xff8c1a })
-    );
-    body.position.y = 1;
-    body.castShadow = true;
-    player.add(body);
-
-    const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
-    for (const x of [-0.18, 0.18]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), eyeMat);
-      eye.position.set(x, 1.4, -0.45);
-      player.add(eye);
-    }
     scene.add(player);
- // ---------- Espadas ----------
-const RARIDADES = {
-  comum:    { lamina: 0x9aa0a8, detalhe: 0x5a3a1a },
-  rara:     { lamina: 0x3380ff, detalhe: 0xcfd3e6 },
-  epica:    { lamina: 0xa640f2, detalhe: 0xf2cc33 },
-  lendaria: { lamina: 0xffbf1a, detalhe: 0xe63319 },
-};
 
-function criarEspada(raridade = "comum") {
-  const cor = RARIDADES[raridade];
-  const espada = new THREE.Group();
+    const ANGULO_BRACO_D = 0.8;   // braço da espada levantado para a frente
+    let boneco = null;
+    let raridadeAtual = "comum";
+    let skinAtual = 0;
 
-  const matLamina  = new THREE.MeshStandardMaterial({ color: cor.lamina, metalness: 0, roughness: 0.5 });
-  const matDetalhe = new THREE.MeshStandardMaterial({ color: cor.detalhe, roughness: 0.6 });
-  const matCabo    = new THREE.MeshStandardMaterial({ color: 0x4d2b14, roughness: 0.8 });
+    function montarJogador() {
+      if (boneco) player.remove(boneco.grupo);
+      boneco = criarBoneco(SKINS[skinAtual]);
+      const espada = criarEspada(raridadeAtual);
+      espada.rotation.x = -Math.PI / 2;     // lâmina aponta para a frente
+      boneco.maoD.add(espada);
+      boneco.bracoD.rotation.x = ANGULO_BRACO_D;
+      player.add(boneco.grupo);
+    }
+    montarJogador();
 
-  const cabo = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.28, 8), matCabo);
-
-  const pomo = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), matDetalhe);
-  pomo.position.y = -0.15;
-
-  const guarda = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.07), matDetalhe);
-  guarda.position.y = 0.165;
-
-  const lamina = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.56, 0.036), matLamina);
-  lamina.position.y = 0.47;
-
-  const pontaGeo = new THREE.ConeGeometry(0.099, 0.15, 4);
-  pontaGeo.rotateY(Math.PI / 4);
-  pontaGeo.scale(1, 1, 0.257);
-  const ponta = new THREE.Mesh(pontaGeo, matLamina);
-  ponta.position.y = 0.825;
-
-  espada.add(cabo, pomo, guarda, lamina, ponta);
-  espada.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  return espada;
-}
-
-// Espada na mão do boneco
-let espadaMao = criarEspada("comum");
-espadaMao.position.set(0.7, 1, -0.3);
-espadaMao.rotation.x = -0.4;
-player.add(espadaMao);
-
-// Teclas 1-4 trocam a raridade (para veres as cores)
-addEventListener("keydown", (e) => {
-  const mapa = { Digit1: "comum", Digit2: "rara", Digit3: "epica", Digit4: "lendaria" };
-  if (!mapa[e.code]) return;
-  player.remove(espadaMao);
-  espadaMao = criarEspada(mapa[e.code]);
-  espadaMao.position.set(0.7, 1, -0.3);
-  espadaMao.rotation.x = -0.4;
-  player.add(espadaMao);
-});
     // ---------- Controlos ----------
     const keys = {};
-    addEventListener("keydown", (e) => (keys[e.code] = true));
+    addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      const raridades = { Digit1: "comum", Digit2: "rara", Digit3: "epica", Digit4: "lendaria" };
+      if (raridades[e.code]) { raridadeAtual = raridades[e.code]; montarJogador(); }
+      const skins = { Digit5: 0, Digit6: 1, Digit7: 2, Digit8: 3 };
+      if (e.code in skins) { skinAtual = skins[e.code]; montarJogador(); }
+    });
     addEventListener("keyup", (e) => (keys[e.code] = false));
 
     let yaw = 0;
@@ -163,12 +238,12 @@ addEventListener("keydown", (e) => {
     const SPEED = 9, GRAVITY = 30, JUMP = 12, CAM_DIST = 9;
     let vy = 0;
     let onGround = true;
+    let animT = 0;
     const clock = new THREE.Clock();
 
     function loop() {
       const dt = Math.min(clock.getDelta(), 0.05);
 
-      // movimento relativo à câmara
       let mx = 0, mz = 0;
       if (keys.KeyW) mz += 1;
       if (keys.KeyS) mz -= 1;
@@ -185,9 +260,9 @@ addEventListener("keydown", (e) => {
         player.position.x += dx * SPEED * dt;
         player.position.z += dz * SPEED * dt;
         player.rotation.y = Math.atan2(-dx, -dz);
+        animT += dt * 11;
       }
 
-      // limite da arena
       const dist = Math.hypot(player.position.x, player.position.z);
       if (dist > ARENA_RADIUS - 0.5) {
         const k = (ARENA_RADIUS - 0.5) / dist;
@@ -195,11 +270,18 @@ addEventListener("keydown", (e) => {
         player.position.z *= k;
       }
 
-      // salto e gravidade
       if (keys.Space && onGround) { vy = JUMP; onGround = false; }
       vy -= GRAVITY * dt;
       player.position.y += vy * dt;
       if (player.position.y <= 0) { player.position.y = 0; vy = 0; onGround = true; }
+
+      // animação de andar
+      const balanco = (len > 0 && onGround) ? Math.sin(animT) * 0.8 : 0;
+      const suave = (parte, alvo) => { parte.rotation.x += (alvo - parte.rotation.x) * 0.35; };
+      suave(boneco.pernaD, balanco);
+      suave(boneco.pernaE, -balanco);
+      suave(boneco.bracoE, -balanco * 0.9);
+      suave(boneco.bracoD, ANGULO_BRACO_D + balanco * 0.15);
 
       // câmara em terceira pessoa
       const target = player.position.clone();
