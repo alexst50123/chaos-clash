@@ -10,7 +10,7 @@
   </style>
 </head>
 <body>
-  <div id="info">Clica para jogar · WASD mover · Espaço saltar · Rato olhar · 1-4 espada · 5-8 boneco</div>
+  <div id="info">Clica para jogar · WASD mover · Espaço saltar · Clique atacar · 1-4 espada · 5-8 boneco</div>
 
   <script type="importmap">
     { "imports": {
@@ -66,78 +66,74 @@
     edge.rotation.x = Math.PI / 2;
     scene.add(edge);
 
-    // ---------- Espadas ----------
-   // ---------- Espadas (katana) ----------
-const RARIDADES = {
-  comum:    { lamina: 0x7d8da6, cabo: 0x1f3fb5, detalhe: 0xd9962b, brilho: 0 },
-  rara:     { lamina: 0x4aa8ff, cabo: 0x0f6e5c, detalhe: 0xc8d4e8, brilho: 0.15 },
-  epica:    { lamina: 0xb05cff, cabo: 0x4a1d8f, detalhe: 0xffd24a, brilho: 0.35 },
-  lendaria: { lamina: 0xffc93c, cabo: 0xc0281e, detalhe: 0xfff2b0, brilho: 0.6 },
-};
+    // ---------- Espadas (katana) ----------
+    const RARIDADES = {
+      comum:    { lamina: 0x7d8da6, cabo: 0x1f3fb5, detalhe: 0xd9962b, brilho: 0 },
+      rara:     { lamina: 0x4aa8ff, cabo: 0x0f6e5c, detalhe: 0xc8d4e8, brilho: 0.15 },
+      epica:    { lamina: 0xb05cff, cabo: 0x4a1d8f, detalhe: 0xffd24a, brilho: 0.35 },
+      lendaria: { lamina: 0xffc93c, cabo: 0xc0281e, detalhe: 0xfff2b0, brilho: 0.6 },
+    };
 
-// Lâmina curva: um perfil achatado que se dobra para o lado e é "esticado" em espessura
-function criarLaminaCurva(largo, ancho, curva, grosor) {
-  const cx = (y) => curva * y * y;
-  const N = 16;
-  const forma = new THREE.Shape();
-  forma.moveTo(cx(0) - ancho / 2, 0);
-  for (let i = 1; i <= N; i++) {
-    const y = (largo * i) / N;
-    forma.lineTo(cx(y) - ancho / 2, y);
-  }
-  forma.lineTo(cx(largo) + ancho * 0.25, largo + ancho * 1.2);   // ponta
-  for (let i = N; i >= 0; i--) {
-    const y = (largo * i) / N;
-    forma.lineTo(cx(y) + ancho / 2, y);
-  }
-  forma.closePath();
-  const geo = new THREE.ExtrudeGeometry(forma, { depth: grosor, bevelEnabled: false });
-  geo.translate(0, 0, -grosor / 2);
-  return geo;
-}
+    function criarLaminaCurva(largo, ancho, curva, grosor) {
+      const cx = (y) => curva * y * y;
+      const N = 16;
+      const forma = new THREE.Shape();
+      forma.moveTo(cx(0) - ancho / 2, 0);
+      for (let i = 1; i <= N; i++) {
+        const y = (largo * i) / N;
+        forma.lineTo(cx(y) - ancho / 2, y);
+      }
+      forma.lineTo(cx(largo) + ancho * 0.25, largo + ancho * 1.2);
+      for (let i = N; i >= 0; i--) {
+        const y = (largo * i) / N;
+        forma.lineTo(cx(y) + ancho / 2, y);
+      }
+      forma.closePath();
+      const geo = new THREE.ExtrudeGeometry(forma, { depth: grosor, bevelEnabled: false });
+      geo.translate(0, 0, -grosor / 2);
+      return geo;
+    }
 
-function criarEspada(raridade = "comum") {
-  const cor = RARIDADES[raridade];
-  const espada = new THREE.Group();
+    function criarEspada(raridade = "comum") {
+      const cor = RARIDADES[raridade];
+      const espada = new THREE.Group();
 
-  const matLamina = new THREE.MeshStandardMaterial({
-    color: cor.lamina, roughness: 0.35, metalness: 0,
-    emissive: cor.lamina, emissiveIntensity: cor.brilho, side: THREE.DoubleSide,
-  });
-  const matCabo = new THREE.MeshStandardMaterial({ color: cor.cabo, roughness: 0.7 });
-  const matFaixas = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(cor.cabo).multiplyScalar(0.55), roughness: 0.8,
-  });
-  const matOuro = new THREE.MeshStandardMaterial({
-    color: cor.detalhe, roughness: 0.4,
-    emissive: cor.detalhe, emissiveIntensity: cor.brilho * 0.5,
-  });
+      const matLamina = new THREE.MeshStandardMaterial({
+        color: cor.lamina, roughness: 0.35, metalness: 0,
+        emissive: cor.lamina, emissiveIntensity: cor.brilho, side: THREE.DoubleSide,
+      });
+      const matCabo = new THREE.MeshStandardMaterial({ color: cor.cabo, roughness: 0.7 });
+      const matFaixas = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(cor.cabo).multiplyScalar(0.55), roughness: 0.8,
+      });
+      const matOuro = new THREE.MeshStandardMaterial({
+        color: cor.detalhe, roughness: 0.4,
+        emissive: cor.detalhe, emissiveIntensity: cor.brilho * 0.5,
+      });
 
-  // Cabo enrolado (azul, com faixas mais escuras)
-  espada.add(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.32, 10), matCabo));
-  for (let i = 0; i < 6; i++) {
-    const anel = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.008, 6, 12), matFaixas);
-    anel.rotation.x = Math.PI / 2;
-    anel.position.y = -0.12 + i * 0.048;
-    espada.add(anel);
-  }
+      espada.add(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.32, 10), matCabo));
+      for (let i = 0; i < 6; i++) {
+        const anel = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.008, 6, 12), matFaixas);
+        anel.rotation.x = Math.PI / 2;
+        anel.position.y = -0.12 + i * 0.048;
+        espada.add(anel);
+      }
 
-  // Remate, guarda redonda e colar (dourados)
-  const remate = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.05, 10), matOuro);
-  remate.position.y = -0.185;
-  const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.016, 16), matOuro);
-  tsuba.position.y = 0.168;
-  const colar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.06, 8), matOuro);
-  colar.position.y = 0.21;
+      const remate = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.05, 10), matOuro);
+      remate.position.y = -0.185;
+      const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.016, 16), matOuro);
+      tsuba.position.y = 0.168;
+      const colar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.06, 8), matOuro);
+      colar.position.y = 0.21;
 
-  // Lâmina longa e curva
-  const lamina = new THREE.Mesh(criarLaminaCurva(0.85, 0.07, 0.15, 0.022), matLamina);
-  lamina.position.y = 0.24;
+      const lamina = new THREE.Mesh(criarLaminaCurva(0.85, 0.07, 0.15, 0.022), matLamina);
+      lamina.position.y = 0.24;
 
-  espada.add(remate, tsuba, colar, lamina);
-  espada.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  return espada;
-}
+      espada.add(remate, tsuba, colar, lamina);
+      espada.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      return espada;
+    }
+
     // ---------- Boneco ----------
     const SKINS = [
       { roupa: 0xff8c1a, calcas: 0x5b3a1e, pele: 0xffd1a3, cabelo: 0x5a2d0c },
@@ -155,7 +151,6 @@ function criarEspada(raridade = "comum") {
       const matCabelo = mat(skin.cabelo);
       const matCouro = mat(0x3b2a1a);
 
-      // Pernas (o pivô fica na anca, para poderem balançar)
       function fazerPerna(x) {
         const pivo = new THREE.Group();
         pivo.position.set(x, 0.6, 0);
@@ -170,7 +165,6 @@ function criarEspada(raridade = "comum") {
       const pernaD = fazerPerna(0.17);
       const pernaE = fazerPerna(-0.17);
 
-      // Corpo e cinto
       const corpo = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.3, 4, 12), matRoupa);
       corpo.scale.z = 0.75;
       corpo.position.y = 0.95;
@@ -179,7 +173,6 @@ function criarEspada(raridade = "comum") {
       cinto.position.y = 0.78;
       grupo.add(corpo, cinto);
 
-      // Cabeça (a cara fica virada para -Z)
       const cabeca = new THREE.Group();
       cabeca.position.y = 1.62;
       cabeca.add(new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 16), matPele));
@@ -203,7 +196,6 @@ function criarEspada(raridade = "comum") {
       cabeca.add(cabelo);
       grupo.add(cabeca);
 
-      // Braços (o pivô fica no ombro) com uma mão em cada
       function fazerBraco(x) {
         const pivo = new THREE.Group();
         pivo.position.set(x, 1.25, 0);
@@ -228,19 +220,19 @@ function criarEspada(raridade = "comum") {
     const player = new THREE.Group();
     scene.add(player);
 
-    const ANGULO_BRACO_D = 0.8;   // braço da espada levantado para a frente
+    const ANGULO_BRACO_D = 0.8;
     let boneco = null;
     let raridadeAtual = "comum";
     let skinAtual = 0;
 
     function montarJogador() {
-  if (boneco) player.remove(boneco.grupo);
-  boneco = criarBoneco(SKINS[skinAtual]);
-  boneco.espada = criarEspada(raridadeAtual);
-  boneco.maoD.add(boneco.espada);
-  boneco.bracoD.rotation.x = ANGULO_BRACO_D;
-  player.add(boneco.grupo);
-}
+      if (boneco) player.remove(boneco.grupo);
+      boneco = criarBoneco(SKINS[skinAtual]);
+      boneco.espada = criarEspada(raridadeAtual);
+      boneco.maoD.add(boneco.espada);
+      boneco.bracoD.rotation.x = ANGULO_BRACO_D;
+      player.add(boneco.grupo);
+    }
     montarJogador();
 
     // ---------- Controlos ----------
@@ -276,131 +268,32 @@ function criarEspada(raridade = "comum") {
     let onGround = true;
     let animT = 0;
     const clock = new THREE.Clock();
-// ---------- Ataque: levanta a espada e corta para baixo ----------
-let atacando = false;
-let tAtaque = 0;
-addEventListener("mousedown", (e) => {
-  if (e.button === 0 && document.pointerLockElement === renderer.domElement && !atacando) {
-    atacando = true;
-    tAtaque = 0;
-  }
-});
 
-const REPOUSO  = { braco: ANGULO_BRACO_D, lamina: -2.3 };  // lâmina a apontar para baixo
-const PREPARAR = { braco: 3.3, lamina: 0.9 };              // braço no alto, lâmina para trás
-const GOLPE    = { braco: 1.2, lamina: -2.4 };             // corte, lâmina virada para baixo
-const mix = (a, b, k) => a + (b - a) * k;
-const entre = (de, para, k) => ({ braco: mix(de.braco, para.braco, k), lamina: mix(de.lamina, para.lamina, k) });
+    // ---------- Ataque: levanta a espada e corta para baixo ----------
+    let atacando = false;
+    let tAtaque = 0;
+    addEventListener("mousedown", (e) => {
+      if (e.button === 0 && document.pointerLockElement === renderer.domElement && !atacando) {
+        atacando = true;
+        tAtaque = 0;
+      }
+    });
 
-function poseAtaque(t) {
-  if (t < 0.18) return entre(REPOUSO, PREPARAR, 1 - Math.pow(1 - t / 0.18, 2));   // levantar
-  if (t < 0.32) return entre(PREPARAR, GOLPE, Math.pow((t - 0.18) / 0.14, 2));     // cortar
-  if (t < 0.60) { const k = (t - 0.32) / 0.28; return entre(GOLPE, REPOUSO, k * k * (3 - 2 * k)); } // voltar
-  return null;
-}
+    const REPOUSO  = { braco: ANGULO_BRACO_D, lamina: -2.3 };  // lâmina a apontar para baixo
+    const PREPARAR = { braco: 3.3, lamina: 0.9 };              // braço no alto, lâmina para trás
+    const GOLPE    = { braco: 1.2, lamina: -2.4 };             // corte, lâmina virada para baixo
+    const mix = (a, b, k) => a + (b - a) * k;
+    const entre = (de, para, k) => ({ braco: mix(de.braco, para.braco, k), lamina: mix(de.lamina, para.lamina, k) });
 
-let velX = 0, velZ = 0;
-
-function loop() {
-  const dt = Math.min(clock.getDelta(), 0.05);
-
-  let mx = 0, mz = 0;
-  if (keys.KeyW) mz += 1;
-  if (keys.KeyS) mz -= 1;
-  if (keys.KeyD) mx += 1;
-  if (keys.KeyA) mx -= 1;
-
-  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-  const rx = Math.cos(yaw), rz = -Math.sin(yaw);
-  let dx = fx * mz + rx * mx;
-  let dz = fz * mz + rz * mx;
-  const len = Math.hypot(dx, dz);
-  let alvoVX = 0, alvoVZ = 0;
-  if (len > 0) {
-    dx /= len; dz /= len;
-    alvoVX = dx * SPEED;
-    alvoVZ = dz * SPEED;
-  }
-
-  // aceleração suave (a direção não muda de repente)
-  const acel = 1 - Math.exp(-12 * dt);
-  velX += (alvoVX - velX) * acel;
-  velZ += (alvoVZ - velZ) * acel;
-  player.position.x += velX * dt;
-  player.position.z += velZ * dt;
-
-  const vel = Math.hypot(velX, velZ);
-  if (vel > 0.5) {
-    // vira o corpo suavemente para onde se está a mover
-    const alvo = Math.atan2(-velX, -velZ);
-    let diff = alvo - player.rotation.y;
-    diff = Math.atan2(Math.sin(diff), Math.cos(diff));   // caminho mais curto
-    player.rotation.y += diff * (1 - Math.exp(-14 * dt));
-    animT += dt * (vel / SPEED) * 11;
-  }
-
-  const dist = Math.hypot(player.position.x, player.position.z);
-  if (dist > ARENA_RADIUS - 0.5) {
-    const k = (ARENA_RADIUS - 0.5) / dist;
-    player.position.x *= k;
-    player.position.z *= k;
-  }
-
-  if (keys.Space && onGround) { vy = JUMP; onGround = false; }
-  vy -= GRAVITY * dt;
-  player.position.y += vy * dt;
-  if (player.position.y <= 0) { player.position.y = 0; vy = 0; onGround = true; }
-
-  // animação de andar
-  const balanco = (vel > 0.5 && onGround) ? Math.sin(animT) * 0.8 : 0;
-  const suave = (parte, alvo) => { parte.rotation.x += (alvo - parte.rotation.x) * 0.35; };
-  suave(boneco.pernaD, balanco);
-  suave(boneco.pernaE, -balanco);
-  suave(boneco.bracoE, -balanco * 0.9);
-
-  // ataque
-  if (atacando) {
-    tAtaque += dt;
-    const p = poseAtaque(tAtaque);
-    if (p) {
-      boneco.bracoD.rotation.x = p.braco;
-      boneco.espada.rotation.x = p.lamina - p.braco;
-    } else {
-      atacando = false;
+    function poseAtaque(t) {
+      if (t < 0.18) return entre(REPOUSO, PREPARAR, 1 - Math.pow(1 - t / 0.18, 2));
+      if (t < 0.32) return entre(PREPARAR, GOLPE, Math.pow((t - 0.18) / 0.14, 2));
+      if (t < 0.60) { const k = (t - 0.32) / 0.28; return entre(GOLPE, REPOUSO, k * k * (3 - 2 * k)); }
+      return null;
     }
-  }
-  if (!atacando) {
-    suave(boneco.bracoD, ANGULO_BRACO_D + balanco * 0.15);
-    boneco.espada.rotation.x = REPOUSO.lamina - boneco.bracoD.rotation.x;
-  }
 
-  // câmara em terceira pessoa
-  const target = player.position.clone();
-  target.y += 1.5;
-  camera.position.set(
-    target.x + Math.sin(yaw) * Math.cos(pitch) * CAM_DIST,
-    target.y + Math.sin(pitch) * CAM_DIST,
-    target.z + Math.cos(yaw) * Math.cos(pitch) * CAM_DIST
-  );
-  camera.lookAt(target);
+    let velX = 0, velZ = 0;
 
-  renderer.render(scene, camera);
-  requestAnimationFrame(loop);
-}
-loop();
-
-const REPOUSO  = { braco: ANGULO_BRACO_D, lamina: -0.15 };  // espada de pé
-const PREPARAR = { braco: 3.3, lamina: 0.9 };               // braço no alto, lâmina para trás
-const GOLPE    = { braco: 1.2, lamina: -2.4 };              // lâmina virada para baixo
-const mix = (a, b, k) => a + (b - a) * k;
-const entre = (de, para, k) => ({ braco: mix(de.braco, para.braco, k), lamina: mix(de.lamina, para.lamina, k) });
-
-function poseAtaque(t) {
-  if (t < 0.25) return entre(REPOUSO, PREPARAR, 1 - Math.pow(1 - t / 0.25, 2));  // levantar
-  if (t < 0.45) return entre(PREPARAR, GOLPE, Math.pow((t - 0.25) / 0.2, 2));     // cortar (rápido)
-  if (t < 0.85) { const k = (t - 0.45) / 0.4; return entre(GOLPE, REPOUSO, k * k * (3 - 2 * k)); } // voltar
-  return null;
-}
     function loop() {
       const dt = Math.min(clock.getDelta(), 0.05);
 
@@ -415,12 +308,28 @@ function poseAtaque(t) {
       let dx = fx * mz + rx * mx;
       let dz = fz * mz + rz * mx;
       const len = Math.hypot(dx, dz);
+      let alvoVX = 0, alvoVZ = 0;
       if (len > 0) {
         dx /= len; dz /= len;
-        player.position.x += dx * SPEED * dt;
-        player.position.z += dz * SPEED * dt;
-        player.rotation.y = Math.atan2(-dx, -dz);
-        animT += dt * 11;
+        alvoVX = dx * SPEED;
+        alvoVZ = dz * SPEED;
+      }
+
+      // aceleração suave (a direção não muda de repente)
+      const acel = 1 - Math.exp(-12 * dt);
+      velX += (alvoVX - velX) * acel;
+      velZ += (alvoVZ - velZ) * acel;
+      player.position.x += velX * dt;
+      player.position.z += velZ * dt;
+
+      const vel = Math.hypot(velX, velZ);
+      if (vel > 0.5) {
+        // vira o corpo suavemente para onde se está a mover
+        const alvo = Math.atan2(-velX, -velZ);
+        let diff = alvo - player.rotation.y;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        player.rotation.y += diff * (1 - Math.exp(-14 * dt));
+        animT += dt * (vel / SPEED) * 11;
       }
 
       const dist = Math.hypot(player.position.x, player.position.z);
@@ -436,25 +345,27 @@ function poseAtaque(t) {
       if (player.position.y <= 0) { player.position.y = 0; vy = 0; onGround = true; }
 
       // animação de andar
-      const balanco = (len > 0 && onGround) ? Math.sin(animT) * 0.8 : 0;
+      const balanco = (vel > 0.5 && onGround) ? Math.sin(animT) * 0.8 : 0;
       const suave = (parte, alvo) => { parte.rotation.x += (alvo - parte.rotation.x) * 0.35; };
       suave(boneco.pernaD, balanco);
       suave(boneco.pernaE, -balanco);
       suave(boneco.bracoE, -balanco * 0.9);
+
+      // ataque
       if (atacando) {
-  tAtaque += dt;
-  const p = poseAtaque(tAtaque);
-  if (p) {
-    boneco.bracoD.rotation.x = p.braco;
-    boneco.espada.rotation.x = p.lamina - p.braco;
-  } else {
-    atacando = false;
-  }
-}
-if (!atacando) {
-  suave(boneco.bracoD, ANGULO_BRACO_D + balanco * 0.15);
-  boneco.espada.rotation.x = REPOUSO.lamina - boneco.bracoD.rotation.x;
-}
+        tAtaque += dt;
+        const p = poseAtaque(tAtaque);
+        if (p) {
+          boneco.bracoD.rotation.x = p.braco;
+          boneco.espada.rotation.x = p.lamina - p.braco;
+        } else {
+          atacando = false;
+        }
+      }
+      if (!atacando) {
+        suave(boneco.bracoD, ANGULO_BRACO_D + balanco * 0.15);
+        boneco.espada.rotation.x = REPOUSO.lamina - boneco.bracoD.rotation.x;
+      }
 
       // câmara em terceira pessoa
       const target = player.position.clone();
