@@ -67,40 +67,77 @@
     scene.add(edge);
 
     // ---------- Espadas ----------
-    const RARIDADES = {
-      comum:    { lamina: 0x9aa0a8, detalhe: 0x5a3a1a },
-      rara:     { lamina: 0x3380ff, detalhe: 0xcfd3e6 },
-      epica:    { lamina: 0xa640f2, detalhe: 0xf2cc33 },
-      lendaria: { lamina: 0xffbf1a, detalhe: 0xe63319 },
-    };
+   // ---------- Espadas (katana) ----------
+const RARIDADES = {
+  comum:    { lamina: 0x7d8da6, cabo: 0x1f3fb5, detalhe: 0xd9962b, brilho: 0 },
+  rara:     { lamina: 0x4aa8ff, cabo: 0x0f6e5c, detalhe: 0xc8d4e8, brilho: 0.15 },
+  epica:    { lamina: 0xb05cff, cabo: 0x4a1d8f, detalhe: 0xffd24a, brilho: 0.35 },
+  lendaria: { lamina: 0xffc93c, cabo: 0xc0281e, detalhe: 0xfff2b0, brilho: 0.6 },
+};
 
-    function criarEspada(raridade = "comum") {
-      const cor = RARIDADES[raridade];
-      const espada = new THREE.Group();
+// Lâmina curva: um perfil achatado que se dobra para o lado e é "esticado" em espessura
+function criarLaminaCurva(largo, ancho, curva, grosor) {
+  const cx = (y) => curva * y * y;
+  const N = 16;
+  const forma = new THREE.Shape();
+  forma.moveTo(cx(0) - ancho / 2, 0);
+  for (let i = 1; i <= N; i++) {
+    const y = (largo * i) / N;
+    forma.lineTo(cx(y) - ancho / 2, y);
+  }
+  forma.lineTo(cx(largo) + ancho * 0.25, largo + ancho * 1.2);   // ponta
+  for (let i = N; i >= 0; i--) {
+    const y = (largo * i) / N;
+    forma.lineTo(cx(y) + ancho / 2, y);
+  }
+  forma.closePath();
+  const geo = new THREE.ExtrudeGeometry(forma, { depth: grosor, bevelEnabled: false });
+  geo.translate(0, 0, -grosor / 2);
+  return geo;
+}
 
-      const matLamina  = new THREE.MeshStandardMaterial({ color: cor.lamina, metalness: 0, roughness: 0.5 });
-      const matDetalhe = new THREE.MeshStandardMaterial({ color: cor.detalhe, roughness: 0.6 });
-      const matCabo    = new THREE.MeshStandardMaterial({ color: 0x4d2b14, roughness: 0.8 });
+function criarEspada(raridade = "comum") {
+  const cor = RARIDADES[raridade];
+  const espada = new THREE.Group();
 
-      const cabo = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.28, 8), matCabo);
-      const pomo = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), matDetalhe);
-      pomo.position.y = -0.15;
-      const guarda = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.07), matDetalhe);
-      guarda.position.y = 0.165;
-      const lamina = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.56, 0.036), matLamina);
-      lamina.position.y = 0.47;
+  const matLamina = new THREE.MeshStandardMaterial({
+    color: cor.lamina, roughness: 0.35, metalness: 0,
+    emissive: cor.lamina, emissiveIntensity: cor.brilho, side: THREE.DoubleSide,
+  });
+  const matCabo = new THREE.MeshStandardMaterial({ color: cor.cabo, roughness: 0.7 });
+  const matFaixas = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(cor.cabo).multiplyScalar(0.55), roughness: 0.8,
+  });
+  const matOuro = new THREE.MeshStandardMaterial({
+    color: cor.detalhe, roughness: 0.4,
+    emissive: cor.detalhe, emissiveIntensity: cor.brilho * 0.5,
+  });
 
-      const pontaGeo = new THREE.ConeGeometry(0.099, 0.15, 4);
-      pontaGeo.rotateY(Math.PI / 4);
-      pontaGeo.scale(1, 1, 0.257);
-      const ponta = new THREE.Mesh(pontaGeo, matLamina);
-      ponta.position.y = 0.825;
+  // Cabo enrolado (azul, com faixas mais escuras)
+  espada.add(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.32, 10), matCabo));
+  for (let i = 0; i < 6; i++) {
+    const anel = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.008, 6, 12), matFaixas);
+    anel.rotation.x = Math.PI / 2;
+    anel.position.y = -0.12 + i * 0.048;
+    espada.add(anel);
+  }
 
-      espada.add(cabo, pomo, guarda, lamina, ponta);
-      espada.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-      return espada;
-    }
+  // Remate, guarda redonda e colar (dourados)
+  const remate = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.05, 10), matOuro);
+  remate.position.y = -0.185;
+  const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.016, 16), matOuro);
+  tsuba.position.y = 0.168;
+  const colar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.06, 8), matOuro);
+  colar.position.y = 0.21;
 
+  // Lâmina longa e curva
+  const lamina = new THREE.Mesh(criarLaminaCurva(0.85, 0.07, 0.15, 0.022), matLamina);
+  lamina.position.y = 0.24;
+
+  espada.add(remate, tsuba, colar, lamina);
+  espada.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return espada;
+}
     // ---------- Boneco ----------
     const SKINS = [
       { roupa: 0xff8c1a, calcas: 0x5b3a1e, pele: 0xffd1a3, cabelo: 0x5a2d0c },
@@ -200,7 +237,7 @@
       if (boneco) player.remove(boneco.grupo);
       boneco = criarBoneco(SKINS[skinAtual]);
       const espada = criarEspada(raridadeAtual);
-      espada.rotation.x = -ANGULO_BRACO_D - 0.3;   // lâmina para cima, ligeiramente inclinada para a frente
+      espada.rotation.x = -ANGULO_BRACO_D - 0.6;   // lâmina inclinada para a frente, em posição de guarda
       boneco.maoD.add(espada);
       boneco.bracoD.rotation.x = ANGULO_BRACO_D;
       player.add(boneco.grupo);
