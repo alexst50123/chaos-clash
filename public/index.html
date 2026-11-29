@@ -5,12 +5,16 @@
   <title>CHAOS CLASH</title>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #87ceeb; font-family: sans-serif; }
-    #info { position: fixed; top: 10px; left: 10px; color: #fff; background: rgba(0,0,0,.45);
-            padding: 8px 12px; border-radius: 8px; font-size: 14px; pointer-events: none; }
+    .painel { position: fixed; color: #fff; background: rgba(0,0,0,.45);
+              padding: 8px 12px; border-radius: 8px; font-size: 14px; pointer-events: none; }
+    #info { top: 10px; left: 10px; }
+    #estado { top: 10px; right: 10px; text-align: right; }
   </style>
 </head>
 <body>
-  <div id="info">Clica para jogar · WASD mover · Espaço saltar · Clique atacar · 1-4 espada · 5-8 boneco</div>
+  <div id="info" class="painel">Clica para jogar · WASD mover · Espaço saltar · Clique atacar<br>
+    1-4 raridade · Z X C V espada · 5 6 7 8 9 0 personagem</div>
+  <div id="estado" class="painel"></div>
 
   <script type="importmap">
     { "imports": {
@@ -66,19 +70,28 @@
     edge.rotation.x = Math.PI / 2;
     scene.add(edge);
 
-    // ---------- Espadas (katana) ----------
-    // Curvatura da lâmina: negativo = a ponta curva para CIMA, positivo = a ponta curva para BAIXO
-    // (se ficar ao contrário do que queres, troca o sinal)
+    // =====================================================
+    //                      ESPADAS
+    // =====================================================
+    // Curvatura da katana: negativo = ponta para cima, positivo = ponta para baixo
     const CURVA_LAMINA = -0.15;
 
     const RARIDADES = {
-      comum:    { lamina: 0x7d8da6, cabo: 0x1f3fb5, detalhe: 0xd9962b, brilho: 0 },
-      rara:     { lamina: 0x4aa8ff, cabo: 0x0f6e5c, detalhe: 0xc8d4e8, brilho: 0.15 },
-      epica:    { lamina: 0xb05cff, cabo: 0x4a1d8f, detalhe: 0xffd24a, brilho: 0.35 },
-      lendaria: { lamina: 0xffc93c, cabo: 0xc0281e, detalhe: 0xfff2b0, brilho: 0.6 },
+      comum:    { nome: "Comum",    lamina: 0x7d8da6, cabo: 0x1f3fb5, detalhe: 0xd9962b, brilho: 0,    aura: 0 },
+      rara:     { nome: "Rara",     lamina: 0x4aa8ff, cabo: 0x0f6e5c, detalhe: 0xc8d4e8, brilho: 0.15, aura: 0 },
+      epica:    { nome: "Épica",    lamina: 0xb05cff, cabo: 0x4a1d8f, detalhe: 0xffd24a, brilho: 0.35, aura: 0.22 },
+      lendaria: { nome: "Lendária", lamina: 0xffc93c, cabo: 0xc0281e, detalhe: 0xfff2b0, brilho: 0.6,  aura: 0.32 },
     };
 
-    function criarLaminaCurva(largo, ancho, curva, grosor) {
+    const DESENHOS = {
+      katana:   "Katana",
+      espada:   "Espada longa",
+      sabre:    "Sabre",
+      rapieira: "Rapieira",
+    };
+
+    // Lâmina plana com curvatura e ponta (origem na base, a apontar para +Y)
+    function criarLaminaCurva(largo, ancho, curva, grosor, punta = 0.25, multPonta = 1.2) {
       const cx = (y) => curva * y * y;
       const N = 16;
       const forma = new THREE.Shape();
@@ -87,7 +100,7 @@
         const y = (largo * i) / N;
         forma.lineTo(cx(y) - ancho / 2, y);
       }
-      forma.lineTo(cx(largo) + ancho * 0.25, largo + ancho * 1.2);
+      forma.lineTo(cx(largo) + ancho * punta, largo + ancho * multPonta);
       for (let i = N; i >= 0; i--) {
         const y = (largo * i) / N;
         forma.lineTo(cx(y) + ancho / 2, y);
@@ -98,13 +111,16 @@
       return geo;
     }
 
-    function criarEspada(raridade = "comum") {
+    function criarEspada(raridade = "comum", tipo = "katana") {
       const cor = RARIDADES[raridade];
       const espada = new THREE.Group();
 
       const matLamina = new THREE.MeshStandardMaterial({
         color: cor.lamina, roughness: 0.35, metalness: 0,
         emissive: cor.lamina, emissiveIntensity: cor.brilho, side: THREE.DoubleSide,
+      });
+      const matSulco = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(cor.lamina).multiplyScalar(0.7), roughness: 0.5,
       });
       const matCabo = new THREE.MeshStandardMaterial({ color: cor.cabo, roughness: 0.7 });
       const matFaixas = new THREE.MeshStandardMaterial({
@@ -114,53 +130,122 @@
         color: cor.detalhe, roughness: 0.4,
         emissive: cor.detalhe, emissiveIntensity: cor.brilho * 0.5,
       });
+      const matOuroDupla = matOuro.clone();
+      matOuroDupla.side = THREE.DoubleSide;
 
-      espada.add(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.32, 10), matCabo));
-      for (let i = 0; i < 6; i++) {
-        const anel = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.008, 6, 12), matFaixas);
-        anel.rotation.x = Math.PI / 2;
-        anel.position.y = -0.12 + i * 0.048;
-        espada.add(anel);
+      const add = (geo, mat, x = 0, y = 0, z = 0) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        espada.add(m);
+        return m;
+      };
+
+      function cabo(len, raio, aneis) {
+        add(new THREE.CylinderGeometry(raio, raio, len, 10), matCabo);
+        for (let i = 0; i < aneis; i++) {
+          const anel = new THREE.Mesh(new THREE.TorusGeometry(raio + 0.001, 0.008, 6, 12), matFaixas);
+          anel.rotation.x = Math.PI / 2;
+          anel.position.y = -len / 2 + (i + 0.5) * (len / aneis);
+          espada.add(anel);
+        }
       }
 
-      const remate = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.05, 10), matOuro);
-      remate.position.y = -0.185;
-      const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.016, 16), matOuro);
-      tsuba.position.y = 0.168;
-      const colar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.06, 8), matOuro);
-      colar.position.y = 0.21;
+      function lamina(largo, ancho, curva, grosor, punta, multPonta, y) {
+        const m = add(criarLaminaCurva(largo, ancho, curva, grosor, punta, multPonta), matLamina, 0, y, 0);
+        if (cor.aura > 0) {
+          const aura = new THREE.Mesh(
+            criarLaminaCurva(largo * 1.02, ancho * 1.8, curva, grosor * 4, punta, multPonta),
+            new THREE.MeshBasicMaterial({
+              color: cor.lamina, transparent: true, opacity: cor.aura,
+              depthWrite: false, side: THREE.DoubleSide,
+            })
+          );
+          aura.position.y = y;
+          aura.userData.semSombra = true;
+          espada.add(aura);
+        }
+        return m;
+      }
 
-      const lamina = new THREE.Mesh(criarLaminaCurva(0.85, 0.07, CURVA_LAMINA, 0.022), matLamina);
-      lamina.position.y = 0.24;
+      if (tipo === "katana") {
+        cabo(0.32, 0.036, 6);
+        add(new THREE.CylinderGeometry(0.045, 0.04, 0.05, 10), matOuro, 0, -0.185, 0);   // remate
+        add(new THREE.CylinderGeometry(0.09, 0.09, 0.016, 16), matOuro, 0, 0.168, 0);    // guarda redonda
+        add(new THREE.CylinderGeometry(0.04, 0.045, 0.06, 8), matOuro, 0, 0.21, 0);      // colar
+        lamina(0.85, 0.07, CURVA_LAMINA, 0.022, 0.25, 1.2, 0.24);
+      }
 
-      espada.add(remate, tsuba, colar, lamina);
-      espada.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      if (tipo === "espada") {
+        cabo(0.3, 0.035, 5);
+        add(new THREE.SphereGeometry(0.055, 10, 8), matOuro, 0, -0.175, 0);              // pomo
+        add(new THREE.BoxGeometry(0.46, 0.05, 0.07), matOuro, 0, 0.175, 0);              // guarda reta
+        add(new THREE.SphereGeometry(0.04, 8, 6), matOuro, 0.23, 0.175, 0);
+        add(new THREE.SphereGeometry(0.04, 8, 6), matOuro, -0.23, 0.175, 0);
+        lamina(0.78, 0.11, 0, 0.03, 0, 1.4, 0.2);
+        add(new THREE.BoxGeometry(0.03, 0.55, 0.034), matSulco, 0, 0.575, 0);            // sulco central
+      }
+
+      if (tipo === "sabre") {
+        cabo(0.28, 0.034, 5);
+        add(new THREE.SphereGeometry(0.05, 10, 8), matOuro, 0, -0.16, 0);                // pomo
+        add(new THREE.CylinderGeometry(0.075, 0.075, 0.014, 14), matOuro, 0, 0.147, 0);  // guarda
+        add(new THREE.BoxGeometry(0.014, 0.3, 0.014), matOuro, 0.07, -0.003, 0);         // proteção dos dedos
+        lamina(0.72, 0.095, -0.2, 0.026, 0.2, 1.2, 0.154);
+      }
+
+      if (tipo === "rapieira") {
+        cabo(0.26, 0.028, 6);
+        add(new THREE.SphereGeometry(0.045, 10, 8), matOuro, 0, -0.15, 0);               // pomo
+        add(new THREE.SphereGeometry(0.1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), matOuroDupla, 0, 0.135, 0); // concha
+        add(new THREE.BoxGeometry(0.3, 0.016, 0.016), matOuro, 0, 0.2, 0);               // guarda
+        lamina(0.9, 0.04, 0, 0.018, 0, 3, 0.22);
+      }
+
+      espada.traverse((o) => { if (o.isMesh && !o.userData.semSombra) o.castShadow = true; });
       return espada;
     }
 
-    // ---------- Boneco ----------
-    const SKINS = [
-      { roupa: 0xff8c1a, calcas: 0x5b3a1e, pele: 0xffd1a3, cabelo: 0x5a2d0c },
-      { roupa: 0x2f7bff, calcas: 0x24304f, pele: 0xf1b98a, cabelo: 0x1a1a1a },
-      { roupa: 0xe63946, calcas: 0x3a2a2a, pele: 0x8d5a3b, cabelo: 0xf2cc33 },
-      { roupa: 0x2fbf71, calcas: 0x2d4a3a, pele: 0xffe0bd, cabelo: 0xc0392b },
+    // =====================================================
+    //                    PERSONAGENS
+    // =====================================================
+    const PERSONAGENS = [
+      { nome: "Aventureiro", estilo: "curto",   roupa: 0xff8c1a, calcas: 0x5b3a1e, pele: 0xffd1a3, cabelo: 0x5a2d0c, escala: [1, 1] },
+      { nome: "Samurai",     estilo: "samurai", roupa: 0x2b3a67, calcas: 0x1c1f2e, pele: 0xf1c9a0, cabelo: 0x151515, faixa: 0xd62828, escala: [1, 1.03] },
+      { nome: "Ninja",       estilo: "ninja",   roupa: 0x232323, calcas: 0x232323, pele: 0xf1c9a0, cabelo: 0x111111, faixa: 0xc1121f, escala: [0.92, 1] },
+      { nome: "Viking",      estilo: "viking",  roupa: 0x8a5a2b, calcas: 0x4a3520, pele: 0xffd1a3, cabelo: 0xd2691e, faixa: 0x5a3a1e, escala: [1.15, 1.08] },
+      { nome: "Mago",        estilo: "mago",    roupa: 0x5b3fd6, calcas: 0x2c2160, pele: 0xffe0bd, cabelo: 0xf2f2f2, escala: [0.95, 1.05] },
+      { nome: "Robô",        estilo: "robo",    roupa: 0x9aa5b1, calcas: 0x5c6670, pele: 0xb8c2cc, cabelo: 0x000000, escala: [1.05, 1] },
     ];
 
-    function criarBoneco(skin) {
-      const grupo = new THREE.Group();
-      const mat = (cor) => new THREE.MeshStandardMaterial({ color: cor, roughness: 0.6 });
-      const matPele = mat(skin.pele);
-      const matRoupa = mat(skin.roupa);
-      const matCalcas = mat(skin.calcas);
-      const matCabelo = mat(skin.cabelo);
-      const matCouro = mat(0x3b2a1a);
+    // Faixa à volta da cabeça (raio calculado para encostar à esfera)
+    function bandaEmVolta(raioCabeca, y, tubo, material) {
+      const r = Math.sqrt(raioCabeca * raioCabeca - y * y) + 0.004;
+      const banda = new THREE.Mesh(new THREE.TorusGeometry(r, tubo, 6, 24), material);
+      banda.rotation.x = Math.PI / 2;
+      banda.position.y = y;
+      return banda;
+    }
 
+    function criarBoneco(p) {
+      const grupo = new THREE.Group();
+      const mat = (cor, extra = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: 0.6, ...extra });
+      const robo = p.estilo === "robo";
+      const ninja = p.estilo === "ninja";
+
+      const matPele = mat(p.pele);
+      const matRoupa = mat(p.roupa);
+      const matCalcas = mat(p.calcas);
+      const matCabelo = mat(p.cabelo);
+      const matBota = mat(robo ? 0x3a4048 : 0x3b2a1a);
+      const matFaixa = mat(p.faixa ?? 0x3b2a1a);
+
+      // Pernas (pivô na anca)
       function fazerPerna(x) {
         const pivo = new THREE.Group();
         pivo.position.set(x, 0.6, 0);
         const perna = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.5, 10), matCalcas);
         perna.position.y = -0.25;
-        const bota = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.34), matCouro);
+        const bota = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.34), matBota);
         bota.position.set(0, -0.53, -0.04);
         pivo.add(perna, bota);
         grupo.add(pivo);
@@ -169,37 +254,134 @@
       const pernaD = fazerPerna(0.17);
       const pernaE = fazerPerna(-0.17);
 
+      // Corpo e cinto
       const corpo = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.3, 4, 12), matRoupa);
       corpo.scale.z = 0.75;
       corpo.position.y = 0.95;
-      const cinto = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.08, 16), matCouro);
+      const cinto = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.08, 16), matFaixa);
       cinto.scale.z = 0.75;
       cinto.position.y = 0.78;
       grupo.add(corpo, cinto);
 
-      const cabeca = new THREE.Group();
-      cabeca.position.y = 1.62;
-      cabeca.add(new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 16), matPele));
-
-      const matBranco = mat(0xffffff);
-      const matPreto = mat(0x111111);
-      for (const x of [-0.14, 0.14]) {
-        const olho = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), matBranco);
-        olho.position.set(x, 0.04, -0.29);
-        const pupila = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), matPreto);
-        pupila.position.set(x, 0.04, -0.355);
-        cabeca.add(olho, pupila);
+      if (robo) {
+        const luz = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14, 0.14, 0.04),
+          mat(0x66e0ff, { emissive: 0x66e0ff, emissiveIntensity: 1 })
+        );
+        luz.position.set(0, 1.0, -0.23);
+        grupo.add(luz);
       }
 
-      const cabelo = new THREE.Mesh(
-        new THREE.SphereGeometry(0.385, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
-        matCabelo
-      );
-      cabelo.position.z = 0.03;
-      cabelo.rotation.x = 0.5;
-      cabeca.add(cabelo);
+      // Cabeça (a cara fica virada para -Z)
+      const cabeca = new THREE.Group();
+      cabeca.position.y = 1.62;
+
+      const gorro = () => {
+        const g = new THREE.Mesh(
+          new THREE.SphereGeometry(0.385, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+          matCabelo
+        );
+        g.position.z = 0.03;
+        g.rotation.x = 0.5;
+        return g;
+      };
+
+      if (robo) {
+        cabeca.add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, 0.56), mat(0xb8c2cc, { roughness: 0.4 })));
+        const matOlho = mat(0x66e0ff, { emissive: 0x66e0ff, emissiveIntensity: 1 });
+        for (const x of [-0.14, 0.14]) {
+          const olho = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 0.04), matOlho);
+          olho.position.set(x, 0.04, -0.29);
+          cabeca.add(olho);
+        }
+        const antena = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 6), matBota);
+        antena.position.y = 0.38;
+        const bola = new THREE.Mesh(
+          new THREE.SphereGeometry(0.055, 10, 8),
+          mat(0xff4a4a, { emissive: 0xff2020, emissiveIntensity: 0.8 })
+        );
+        bola.position.y = 0.52;
+        cabeca.add(antena, bola);
+      } else {
+        const raio = ninja ? 0.37 : 0.36;
+        cabeca.add(new THREE.Mesh(new THREE.SphereGeometry(raio, 20, 16), ninja ? matRoupa : matPele));
+
+        const ez = ninja ? -0.32 : -0.29;
+        const matBranco = mat(0xffffff);
+        const matPreto = mat(0x111111);
+        for (const x of [-0.14, 0.14]) {
+          const olho = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), matBranco);
+          olho.position.set(x, 0.04, ez);
+          const pupila = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), matPreto);
+          pupila.position.set(x, 0.04, ez - 0.065);
+          cabeca.add(olho, pupila);
+        }
+
+        if (p.estilo === "curto") {
+          cabeca.add(gorro());
+        }
+
+        if (p.estilo === "samurai") {
+          cabeca.add(gorro());
+          const coque = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), matCabelo);
+          coque.position.set(0, 0.4, 0.17);
+          cabeca.add(coque);
+          cabeca.add(bandaEmVolta(0.36, 0.17, 0.03, matFaixa));
+        }
+
+        if (ninja) {
+          // faixa de pele só à frente, à volta dos olhos
+          const matPeleDupla = mat(p.pele, { side: THREE.DoubleSide });
+          const banda = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.378, 0.378, 0.2, 20, 1, true, Math.PI - 0.95, 1.9),
+            matPeleDupla
+          );
+          banda.position.y = 0.04;
+          cabeca.add(banda);
+          cabeca.add(bandaEmVolta(0.37, 0.2, 0.03, matFaixa));
+          const no = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.08), matFaixa);
+          no.position.set(0.05, 0.2, 0.37);
+          cabeca.add(no);
+        }
+
+        if (p.estilo === "viking") {
+          cabeca.add(gorro());
+          cabeca.add(bandaEmVolta(0.36, 0.17, 0.035, matFaixa));
+          const trás = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), matCabelo);
+          trás.scale.set(1, 1.3, 0.7);
+          trás.position.set(0, -0.12, 0.22);
+          const barba = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), matCabelo);
+          barba.scale.set(1.2, 1.1, 0.8);
+          barba.position.set(0, -0.27, -0.2);
+          cabeca.add(trás, barba);
+        }
+
+        if (p.estilo === "mago") {
+          const chapeu = new THREE.Group();
+          const matChapeu = mat(0x3d2b9e);
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.75, 16), matChapeu);
+          cone.position.y = 0.655;
+          const aba = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.04, 20), matChapeu);
+          aba.position.y = 0.28;
+          const fita = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.375, 0.4, 0.07, 16),
+            mat(0xffd24a)
+          );
+          fita.position.y = 0.34;
+          chapeu.add(cone, aba, fita);
+          chapeu.rotation.z = 0.12;
+          cabeca.add(chapeu);
+
+          const barba = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 10), matCabelo);
+          barba.rotation.x = Math.PI;
+          barba.scale.z = 0.6;
+          barba.position.set(0, -0.4, -0.14);
+          cabeca.add(barba);
+        }
+      }
       grupo.add(cabeca);
 
+      // Braços (pivô no ombro) com mão
       function fazerBraco(x) {
         const pivo = new THREE.Group();
         pivo.position.set(x, 1.25, 0);
@@ -216,11 +398,14 @@
       const e = fazerBraco(-0.4);
 
       grupo.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      grupo.scale.set(p.escala[0], p.escala[1], p.escala[0]);
 
       return { grupo, cabeca, pernaD, pernaE, bracoD: d.pivo, maoD: d.mao, bracoE: e.pivo };
     }
 
-    // ---------- Jogador ----------
+    // =====================================================
+    //                       JOGADOR
+    // =====================================================
     const player = new THREE.Group();
     scene.add(player);
 
@@ -228,16 +413,25 @@
     const LADO_BRACO_D = -0.25;    // braço da espada ligeiramente para o centro
     let boneco = null;
     let raridadeAtual = "comum";
-    let skinAtual = 0;
+    let tipoAtual = "katana";
+    let personagemAtual = 0;
+
+    const estadoEl = document.getElementById("estado");
+    function atualizarEstado() {
+      estadoEl.innerHTML =
+        "Personagem: <b>" + PERSONAGENS[personagemAtual].nome + "</b><br>" +
+        "Espada: <b>" + DESENHOS[tipoAtual] + "</b> (" + RARIDADES[raridadeAtual].nome + ")";
+    }
 
     function montarJogador() {
       if (boneco) player.remove(boneco.grupo);
-      boneco = criarBoneco(SKINS[skinAtual]);
-      boneco.espada = criarEspada(raridadeAtual);
+      boneco = criarBoneco(PERSONAGENS[personagemAtual]);
+      boneco.espada = criarEspada(raridadeAtual, tipoAtual);
       boneco.maoD.add(boneco.espada);
       boneco.bracoD.rotation.x = ANGULO_BRACO_D;
       boneco.bracoD.rotation.z = LADO_BRACO_D;
       player.add(boneco.grupo);
+      atualizarEstado();
     }
     montarJogador();
 
@@ -247,8 +441,10 @@
       keys[e.code] = true;
       const raridades = { Digit1: "comum", Digit2: "rara", Digit3: "epica", Digit4: "lendaria" };
       if (raridades[e.code]) { raridadeAtual = raridades[e.code]; montarJogador(); }
-      const skins = { Digit5: 0, Digit6: 1, Digit7: 2, Digit8: 3 };
-      if (e.code in skins) { skinAtual = skins[e.code]; montarJogador(); }
+      const tipos = { KeyZ: "katana", KeyX: "espada", KeyC: "sabre", KeyV: "rapieira" };
+      if (tipos[e.code]) { tipoAtual = tipos[e.code]; montarJogador(); }
+      const chars = { Digit5: 0, Digit6: 1, Digit7: 2, Digit8: 3, Digit9: 4, Digit0: 5 };
+      if (e.code in chars) { personagemAtual = chars[e.code]; montarJogador(); }
     });
     addEventListener("keyup", (e) => (keys[e.code] = false));
 
@@ -288,9 +484,9 @@
     // braco  = quanto o braço sobe à frente
     // lamina = direção da lâmina no plano frente/cima:
     //          0 = para cima, -1.57 = para a frente na horizontal, -3.14 = para baixo
-    const REPOUSO  = { braco: ANGULO_BRACO_D, lamina: -0.96 };  // guarda: lâmina para a frente e para cima (~35° acima da horizontal)
-    const PREPARAR = { braco: 3.3, lamina: 0.9 };               // espada no alto, lâmina para trás
-    const GOLPE    = { braco: 1.2, lamina: -2.4 };              // corte, lâmina virada para baixo
+    const REPOUSO  = { braco: ANGULO_BRACO_D, lamina: -0.96 };
+    const PREPARAR = { braco: 3.3, lamina: 0.9 };
+    const GOLPE    = { braco: 1.2, lamina: -2.4 };
     const mix = (a, b, k) => a + (b - a) * k;
     const entre = (de, para, k) => ({
       braco: mix(de.braco, para.braco, k),
@@ -346,7 +542,6 @@
 
       const vel = Math.hypot(velX, velZ);
       if (vel > 0.5) {
-        // vira o corpo suavemente para onde se está a mover
         const alvo = Math.atan2(-velX, -velZ);
         let diff = alvo - player.rotation.y;
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -371,7 +566,7 @@
       const suave = (parte, alvo) => { parte.rotation.x += (alvo - parte.rotation.x) * 0.35; };
       suave(boneco.pernaD, balanco);
       suave(boneco.pernaE, -balanco);
-      suave(boneco.bracoE, -balanco * 0.9);   // braço esquerdo livre, balança ao andar
+      suave(boneco.bracoE, -balanco * 0.9);
 
       // ataque / guarda (só a mão direita segura a espada)
       let anguloLamina = REPOUSO.lamina;
