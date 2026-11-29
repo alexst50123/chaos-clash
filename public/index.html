@@ -45,6 +45,10 @@
     sun.shadow.camera.top = 40;
     sun.shadow.camera.bottom = -40;
     scene.add(sun);
+    // Luz de preenchimento (do lado oposto ao sol)
+const fill = new THREE.DirectionalLight(0xffffff, 0.7);
+fill.position.set(-20, 15, -10);
+scene.add(fill);
 
     // ---------- Arena ----------
     const ARENA_RADIUS = 30;
@@ -92,7 +96,7 @@ function criarEspada(raridade = "comum") {
   const cor = RARIDADES[raridade];
   const espada = new THREE.Group();
 
-  const matLamina  = new THREE.MeshStandardMaterial({ color: cor.lamina, metalness: 0.4, roughness: 0.35 });
+  const matLamina  = new THREE.MeshStandardMaterial({ color: cor.lamina, metalness: 0, roughness: 0.5 });
   const matDetalhe = new THREE.MeshStandardMaterial({ color: cor.detalhe, roughness: 0.6 });
   const matCabo    = new THREE.MeshStandardMaterial({ color: 0x4d2b14, roughness: 0.8 });
 
