@@ -13,7 +13,7 @@
 </head>
 <body>
   <div id="info" class="painel">Clica para jogar · WASD mover · Espaço saltar · Clique atacar<br>
-    1-4 raridade · Z X C V espada · 5 6 7 8 9 0 personagem</div>
+    1-4 raridade · Z X C V espada · ← → personagem</div>
   <div id="estado" class="painel"></div>
 
   <script type="importmap">
@@ -90,7 +90,6 @@
       rapieira: "Rapieira",
     };
 
-    // Lâmina plana com curvatura e ponta (origem na base, a apontar para +Y)
     function criarLaminaCurva(largo, ancho, curva, grosor, punta = 0.25, multPonta = 1.2) {
       const cx = (y) => curva * y * y;
       const N = 16;
@@ -169,35 +168,35 @@
 
       if (tipo === "katana") {
         cabo(0.32, 0.036, 6);
-        add(new THREE.CylinderGeometry(0.045, 0.04, 0.05, 10), matOuro, 0, -0.185, 0);   // remate
-        add(new THREE.CylinderGeometry(0.09, 0.09, 0.016, 16), matOuro, 0, 0.168, 0);    // guarda redonda
-        add(new THREE.CylinderGeometry(0.04, 0.045, 0.06, 8), matOuro, 0, 0.21, 0);      // colar
+        add(new THREE.CylinderGeometry(0.045, 0.04, 0.05, 10), matOuro, 0, -0.185, 0);
+        add(new THREE.CylinderGeometry(0.09, 0.09, 0.016, 16), matOuro, 0, 0.168, 0);
+        add(new THREE.CylinderGeometry(0.04, 0.045, 0.06, 8), matOuro, 0, 0.21, 0);
         lamina(0.85, 0.07, CURVA_LAMINA, 0.022, 0.25, 1.2, 0.24);
       }
 
       if (tipo === "espada") {
         cabo(0.3, 0.035, 5);
-        add(new THREE.SphereGeometry(0.055, 10, 8), matOuro, 0, -0.175, 0);              // pomo
-        add(new THREE.BoxGeometry(0.46, 0.05, 0.07), matOuro, 0, 0.175, 0);              // guarda reta
+        add(new THREE.SphereGeometry(0.055, 10, 8), matOuro, 0, -0.175, 0);
+        add(new THREE.BoxGeometry(0.46, 0.05, 0.07), matOuro, 0, 0.175, 0);
         add(new THREE.SphereGeometry(0.04, 8, 6), matOuro, 0.23, 0.175, 0);
         add(new THREE.SphereGeometry(0.04, 8, 6), matOuro, -0.23, 0.175, 0);
         lamina(0.78, 0.11, 0, 0.03, 0, 1.4, 0.2);
-        add(new THREE.BoxGeometry(0.03, 0.55, 0.034), matSulco, 0, 0.575, 0);            // sulco central
+        add(new THREE.BoxGeometry(0.03, 0.55, 0.034), matSulco, 0, 0.575, 0);
       }
 
       if (tipo === "sabre") {
         cabo(0.28, 0.034, 5);
-        add(new THREE.SphereGeometry(0.05, 10, 8), matOuro, 0, -0.16, 0);                // pomo
-        add(new THREE.CylinderGeometry(0.075, 0.075, 0.014, 14), matOuro, 0, 0.147, 0);  // guarda
-        add(new THREE.BoxGeometry(0.014, 0.3, 0.014), matOuro, 0.07, -0.003, 0);         // proteção dos dedos
+        add(new THREE.SphereGeometry(0.05, 10, 8), matOuro, 0, -0.16, 0);
+        add(new THREE.CylinderGeometry(0.075, 0.075, 0.014, 14), matOuro, 0, 0.147, 0);
+        add(new THREE.BoxGeometry(0.014, 0.3, 0.014), matOuro, 0.07, -0.003, 0);
         lamina(0.72, 0.095, -0.2, 0.026, 0.2, 1.2, 0.154);
       }
 
       if (tipo === "rapieira") {
         cabo(0.26, 0.028, 6);
-        add(new THREE.SphereGeometry(0.045, 10, 8), matOuro, 0, -0.15, 0);               // pomo
-        add(new THREE.SphereGeometry(0.1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), matOuroDupla, 0, 0.135, 0); // concha
-        add(new THREE.BoxGeometry(0.3, 0.016, 0.016), matOuro, 0, 0.2, 0);               // guarda
+        add(new THREE.SphereGeometry(0.045, 10, 8), matOuro, 0, -0.15, 0);
+        add(new THREE.SphereGeometry(0.1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), matOuroDupla, 0, 0.135, 0);
+        add(new THREE.BoxGeometry(0.3, 0.016, 0.016), matOuro, 0, 0.2, 0);
         lamina(0.9, 0.04, 0, 0.018, 0, 3, 0.22);
       }
 
@@ -208,16 +207,22 @@
     // =====================================================
     //                    PERSONAGENS
     // =====================================================
+    // Campos opcionais: manga (cor dos braços), maos, bota, faixa (cinto), fivela,
+    // calcao (calções), puno (punhos), ombreiras
     const PERSONAGENS = [
-      { nome: "Aventureiro", estilo: "curto",   roupa: 0xff8c1a, calcas: 0x5b3a1e, pele: 0xffd1a3, cabelo: 0x5a2d0c, escala: [1, 1] },
-      { nome: "Samurai",     estilo: "samurai", roupa: 0x2b3a67, calcas: 0x1c1f2e, pele: 0xf1c9a0, cabelo: 0x151515, faixa: 0xd62828, escala: [1, 1.03] },
-      { nome: "Ninja",       estilo: "ninja",   roupa: 0x232323, calcas: 0x232323, pele: 0xf1c9a0, cabelo: 0x111111, faixa: 0xc1121f, escala: [0.92, 1] },
-      { nome: "Viking",      estilo: "viking",  roupa: 0x8a5a2b, calcas: 0x4a3520, pele: 0xffd1a3, cabelo: 0xd2691e, faixa: 0x5a3a1e, escala: [1.15, 1.08] },
-      { nome: "Mago",        estilo: "mago",    roupa: 0x5b3fd6, calcas: 0x2c2160, pele: 0xffe0bd, cabelo: 0xf2f2f2, escala: [0.95, 1.05] },
-      { nome: "Robô",        estilo: "robo",    roupa: 0x9aa5b1, calcas: 0x5c6670, pele: 0xb8c2cc, cabelo: 0x000000, escala: [1.05, 1] },
+      { nome: "Aventureiro", estilo: "curto",     roupa: 0xff8c1a, calcas: 0x5b3a1e, pele: 0xffd1a3, cabelo: 0x5a2d0c, escala: [1, 1] },
+      { nome: "Samurai",     estilo: "samurai",   roupa: 0x2b3a67, calcas: 0x1c1f2e, pele: 0xf1c9a0, cabelo: 0x151515, faixa: 0xd62828, escala: [1, 1.03] },
+      { nome: "Viking",      estilo: "viking",    roupa: 0x8a5a2b, calcas: 0x4a3520, pele: 0xffd1a3, cabelo: 0xd2691e, faixa: 0x5a3a1e, escala: [1.15, 1.08] },
+      { nome: "Mago",        estilo: "mago",      roupa: 0x5b3fd6, calcas: 0x2c2160, pele: 0xffe0bd, cabelo: 0xf2f2f2, escala: [0.95, 1.05] },
+      { nome: "Detetive",    estilo: "detetive",  roupa: 0x4a5d86, calcas: 0x36476b, pele: 0xf0b890, cabelo: 0x1a1a1a, faixa: 0x2a2a2a, bota: 0x2a2a2a, escala: [1, 1.05] },
+      { nome: "Surfista",    estilo: "surfista",  roupa: 0x2f5fd0, calcas: 0x6b6a4a, pele: 0xe0a070, cabelo: 0x7a4a2a, faixa: 0x6b6a4a, bota: 0xe0a070, calcao: true, escala: [0.98, 1.05] },
+      { nome: "Cowboy",      estilo: "cowboy",    roupa: 0xe23d28, calcas: 0x7a3f1a, pele: 0xf4b078, cabelo: 0x7a3f1a, faixa: 0x7a3f1a, maos: 0x7a3f1a, bota: 0x8a4b1f, puno: 0xf2b01e, fivela: 0xf2b01e, escala: [1.1, 0.95] },
+      { nome: "Pescador",    estilo: "pescador",  roupa: 0x5f6b3a, manga: 0xcfc3a5, calcas: 0x7a6a50, pele: 0xf0a58c, cabelo: 0xffffff, faixa: 0x5a3a1e, bota: 0x5a3a1e, fivela: 0xcfa23a, escala: [1.05, 0.95] },
+      { nome: "Ferreiro",    estilo: "ferreiro",  roupa: 0xd4575d, manga: 0xe8b090, calcas: 0x8a3a46, pele: 0xe8b090, cabelo: 0x5a3a3a, faixa: 0xc8962e, maos: 0x5a3f3a, bota: 0x6a3a6a, escala: [1.28, 0.88] },
+      { nome: "Fazendeira",  estilo: "fazendeira",roupa: 0x4457c9, manga: 0xd9453a, calcas: 0x4457c9, pele: 0xf0b8a0, cabelo: 0x3a2418, faixa: 0x4457c9, bota: 0x4a2f20, escala: [0.95, 1] },
+      { nome: "Pirata",      estilo: "pirata",    roupa: 0x1f5f7a, manga: 0xf4f1ea, calcas: 0x4a2f20, pele: 0xd9a066, cabelo: 0x3a2418, faixa: 0x4a2f20, bota: 0x4a2f20, fivela: 0xf2b01e, escala: [0.95, 1] },
     ];
 
-    // Faixa à volta da cabeça (raio calculado para encostar à esfera)
     function bandaEmVolta(raioCabeca, y, tubo, material) {
       const r = Math.sqrt(raioCabeca * raioCabeca - y * y) + 0.004;
       const banda = new THREE.Mesh(new THREE.TorusGeometry(r, tubo, 6, 24), material);
@@ -229,32 +234,55 @@
     function criarBoneco(p) {
       const grupo = new THREE.Group();
       const mat = (cor, extra = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: 0.6, ...extra });
-      const robo = p.estilo === "robo";
-      const ninja = p.estilo === "ninja";
 
       const matPele = mat(p.pele);
       const matRoupa = mat(p.roupa);
+      const matManga = mat(p.manga ?? p.roupa);
+      const matMao = mat(p.maos ?? p.pele);
       const matCalcas = mat(p.calcas);
       const matCabelo = mat(p.cabelo);
-      const matBota = mat(robo ? 0x3a4048 : 0x3b2a1a);
+      const matBota = mat(p.bota ?? 0x3b2a1a);
       const matFaixa = mat(p.faixa ?? 0x3b2a1a);
 
-      // Pernas (pivô na anca)
+      const caixa = (w, h, d, material, x, y, z, pai = grupo) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+        m.position.set(x, y, z);
+        pai.add(m);
+        return m;
+      };
+      const esfera = (r, material, x, y, z, sx = 1, sy = 1, sz = 1, pai = grupo) => {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), material);
+        m.position.set(x, y, z);
+        m.scale.set(sx, sy, sz);
+        pai.add(m);
+        return m;
+      };
+
+      // ---------- Pernas (pivô na anca) ----------
       function fazerPerna(x) {
         const pivo = new THREE.Group();
         pivo.position.set(x, 0.6, 0);
-        const perna = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.5, 10), matCalcas);
+        const perna = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.12, 0.11, 0.5, 10),
+          p.calcao ? matPele : matCalcas
+        );
         perna.position.y = -0.25;
+        pivo.add(perna);
+        if (p.calcao) {
+          const calcao = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.13, 0.27, 10), matCalcas);
+          calcao.position.y = -0.135;
+          pivo.add(calcao);
+        }
         const bota = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.34), matBota);
         bota.position.set(0, -0.53, -0.04);
-        pivo.add(perna, bota);
+        pivo.add(bota);
         grupo.add(pivo);
         return pivo;
       }
       const pernaD = fazerPerna(0.17);
       const pernaE = fazerPerna(-0.17);
 
-      // Corpo e cinto
+      // ---------- Corpo e cinto ----------
       const corpo = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.3, 4, 12), matRoupa);
       corpo.scale.z = 0.75;
       corpo.position.y = 0.95;
@@ -263,134 +291,275 @@
       cinto.position.y = 0.78;
       grupo.add(corpo, cinto);
 
-      if (robo) {
-        const luz = new THREE.Mesh(
-          new THREE.BoxGeometry(0.14, 0.14, 0.04),
-          mat(0x66e0ff, { emissive: 0x66e0ff, emissiveIntensity: 1 })
-        );
-        luz.position.set(0, 1.0, -0.23);
-        grupo.add(luz);
+      if (p.fivela) caixa(0.1, 0.08, 0.03, mat(p.fivela, { roughness: 0.4 }), 0, 0.78, -0.245);
+
+      const peitoral = (cor, w, h, y, z = -0.233) => caixa(w, h, 0.02, mat(cor), 0, y, z);
+
+      // ---------- Detalhes do corpo ----------
+      if (p.estilo === "detetive") {
+        peitoral(0xf2f2f2, 0.17, 0.34, 1.02);        // camisa
+        peitoral(0xc1121f, 0.065, 0.3, 1.0, -0.245);   // gravata
+      }
+      if (p.estilo === "cowboy") {
+        const lenco = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.26, 3), mat(0x2a9d9d));
+        lenco.rotation.x = Math.PI;
+        lenco.scale.z = 0.35;
+        lenco.position.set(0, 1.14, -0.22);
+        grupo.add(lenco);
+      }
+      if (p.estilo === "ferreiro") {
+        esfera(0.3, matRoupa, 0, 0.88, -0.1, 1.1, 1, 0.8);                    // barriga
+        const matOuro = mat(0xc8962e, { roughness: 0.4 });
+        esfera(0.17, matOuro, 0.38, 1.33, 0, 1.3, 0.6, 1.1);                   // ombreiras
+        esfera(0.17, matOuro, -0.38, 1.33, 0, 1.3, 0.6, 1.1);
+        caixa(0.2, 0.2, 0.12, mat(0x9a6a2a), 0.28, 0.72, -0.12);               // bolsa
+        const fivela = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 8), matOuro);
+        fivela.rotation.x = Math.PI / 2;
+        fivela.position.set(0, 0.78, -0.25);
+        grupo.add(fivela);
+      }
+      if (p.estilo === "fazendeira") {
+        peitoral(0xd9453a, 0.34, 0.2, 1.2);                                    // camisa vermelha
+        for (const s of [-1, 1]) {
+          caixa(0.05, 0.25, 0.022, matRoupa, s * 0.1, 1.2, -0.245);           // alças
+          esfera(0.025, mat(0xf2b01e), s * 0.1, 1.08, -0.255);                  // botões
+        }
+      }
+      if (p.estilo === "pirata") {
+        peitoral(0xf4f1ea, 0.3, 0.22, 1.17);                                   // blusa
       }
 
-      // Cabeça (a cara fica virada para -Z)
+      // ---------- Cabeça (a cara fica virada para -Z) ----------
       const cabeca = new THREE.Group();
       cabeca.position.y = 1.62;
+      cabeca.add(new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 16), matPele));
 
-      const gorro = () => {
+      const matBranco = mat(0xffffff);
+      const matPreto = mat(0x111111);
+      for (const x of [-0.14, 0.14]) {
+        const olho = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), matBranco);
+        olho.position.set(x, 0.04, -0.29);
+        const pupila = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), matPreto);
+        pupila.position.set(x, 0.04, -0.355);
+        cabeca.add(olho, pupila);
+      }
+
+      const gorro = (material = matCabelo) => {
         const g = new THREE.Mesh(
           new THREE.SphereGeometry(0.385, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
-          matCabelo
+          material
         );
         g.position.z = 0.03;
         g.rotation.x = 0.5;
         return g;
       };
-
-      if (robo) {
-        cabeca.add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, 0.56), mat(0xb8c2cc, { roughness: 0.4 })));
-        const matOlho = mat(0x66e0ff, { emissive: 0x66e0ff, emissiveIntensity: 1 });
-        for (const x of [-0.14, 0.14]) {
-          const olho = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 0.04), matOlho);
-          olho.position.set(x, 0.04, -0.29);
-          cabeca.add(olho);
+      const sobrancelhas = (cor, esp = 0.035, ang = 0.15) => {
+        const m = mat(cor);
+        for (const s of [-1, 1]) {
+          const b = new THREE.Mesh(new THREE.BoxGeometry(0.15, esp, 0.03), m);
+          b.position.set(s * 0.14, 0.17, -0.325);
+          b.rotation.z = s * ang;
+          cabeca.add(b);
         }
-        const antena = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 6), matBota);
-        antena.position.y = 0.38;
-        const bola = new THREE.Mesh(
-          new THREE.SphereGeometry(0.055, 10, 8),
-          mat(0xff4a4a, { emissive: 0xff2020, emissiveIntensity: 0.8 })
-        );
-        bola.position.y = 0.52;
-        cabeca.add(antena, bola);
-      } else {
-        const raio = ninja ? 0.37 : 0.36;
-        cabeca.add(new THREE.Mesh(new THREE.SphereGeometry(raio, 20, 16), ninja ? matRoupa : matPele));
-
-        const ez = ninja ? -0.32 : -0.29;
-        const matBranco = mat(0xffffff);
-        const matPreto = mat(0x111111);
-        for (const x of [-0.14, 0.14]) {
-          const olho = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), matBranco);
-          olho.position.set(x, 0.04, ez);
-          const pupila = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), matPreto);
-          pupila.position.set(x, 0.04, ez - 0.065);
-          cabeca.add(olho, pupila);
+      };
+      const nariz = (cor, r) => {
+        const n = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat(cor));
+        n.position.set(0, -0.04, -0.355);
+        cabeca.add(n);
+      };
+      const bigode = (cor, tam) => {
+        const m = mat(cor);
+        for (const s of [-1, 1]) {
+          const b = new THREE.Mesh(new THREE.SphereGeometry(0.085 * tam, 10, 8), m);
+          b.position.set(s * 0.1 * tam, -0.1, -0.33);
+          b.scale.set(1.5, 0.7, 0.8);
+          b.rotation.z = -s * 0.35;
+          cabeca.add(b);
         }
+      };
+      const sorriso = () => {
+        const b = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.014, 6, 12, Math.PI), mat(0x7a2a2a));
+        b.rotation.z = Math.PI;
+        b.position.set(0, -0.1, -0.335);
+        cabeca.add(b);
+      };
+      const bocaAberta = () => {
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(0x5a1a1a));
+        b.scale.set(1.1, 0.8, 0.4);
+        b.position.set(0, -0.13, -0.34);
+        cabeca.add(b);
+      };
 
-        if (p.estilo === "curto") {
-          cabeca.add(gorro());
-        }
-
-        if (p.estilo === "samurai") {
-          cabeca.add(gorro());
-          const coque = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), matCabelo);
-          coque.position.set(0, 0.4, 0.17);
-          cabeca.add(coque);
-          cabeca.add(bandaEmVolta(0.36, 0.17, 0.03, matFaixa));
-        }
-
-        if (ninja) {
-          // faixa de pele só à frente, à volta dos olhos
-          const matPeleDupla = mat(p.pele, { side: THREE.DoubleSide });
-          const banda = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.378, 0.378, 0.2, 20, 1, true, Math.PI - 0.95, 1.9),
-            matPeleDupla
-          );
-          banda.position.y = 0.04;
-          cabeca.add(banda);
-          cabeca.add(bandaEmVolta(0.37, 0.2, 0.03, matFaixa));
-          const no = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.08), matFaixa);
-          no.position.set(0.05, 0.2, 0.37);
-          cabeca.add(no);
-        }
-
-        if (p.estilo === "viking") {
-          cabeca.add(gorro());
-          cabeca.add(bandaEmVolta(0.36, 0.17, 0.035, matFaixa));
-          const trás = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), matCabelo);
-          trás.scale.set(1, 1.3, 0.7);
-          trás.position.set(0, -0.12, 0.22);
-          const barba = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), matCabelo);
-          barba.scale.set(1.2, 1.1, 0.8);
-          barba.position.set(0, -0.27, -0.2);
-          cabeca.add(trás, barba);
-        }
-
-        if (p.estilo === "mago") {
-          const chapeu = new THREE.Group();
-          const matChapeu = mat(0x3d2b9e);
-          const cone = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.75, 16), matChapeu);
-          cone.position.y = 0.655;
-          const aba = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.04, 20), matChapeu);
-          aba.position.y = 0.28;
-          const fita = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.375, 0.4, 0.07, 16),
-            mat(0xffd24a)
-          );
-          fita.position.y = 0.34;
-          chapeu.add(cone, aba, fita);
-          chapeu.rotation.z = 0.12;
-          cabeca.add(chapeu);
-
-          const barba = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 10), matCabelo);
-          barba.rotation.x = Math.PI;
-          barba.scale.z = 0.6;
-          barba.position.set(0, -0.4, -0.14);
-          cabeca.add(barba);
-        }
+      if (p.estilo === "curto") {
+        cabeca.add(gorro());
       }
+
+      if (p.estilo === "samurai") {
+        cabeca.add(gorro());
+        esfera(0.12, matCabelo, 0, 0.4, 0.17, 1, 1, 1, cabeca);
+        cabeca.add(bandaEmVolta(0.36, 0.17, 0.03, matFaixa));
+      }
+
+      if (p.estilo === "viking") {
+        cabeca.add(gorro());
+        cabeca.add(bandaEmVolta(0.36, 0.17, 0.035, matFaixa));
+        esfera(0.3, matCabelo, 0, -0.12, 0.22, 1, 1.3, 0.7, cabeca);   // cabelo atrás
+        esfera(0.2, matCabelo, 0, -0.27, -0.2, 1.2, 1.1, 0.8, cabeca); // barba
+      }
+
+      if (p.estilo === "mago") {
+        const chapeu = new THREE.Group();
+        const matChapeu = mat(0x3d2b9e);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.75, 16), matChapeu);
+        cone.position.y = 0.655;
+        const aba = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.04, 20), matChapeu);
+        aba.position.y = 0.28;
+        const fita = new THREE.Mesh(new THREE.CylinderGeometry(0.375, 0.4, 0.07, 16), mat(0xffd24a));
+        fita.position.y = 0.34;
+        chapeu.add(cone, aba, fita);
+        chapeu.rotation.z = 0.12;
+        cabeca.add(chapeu);
+
+        const barba = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 10), matCabelo);
+        barba.rotation.x = Math.PI;
+        barba.scale.z = 0.6;
+        barba.position.set(0, -0.4, -0.14);
+        cabeca.add(barba);
+      }
+
+      if (p.estilo === "detetive") {
+        sobrancelhas(0x1c1c1c, 0.05, 0.2);
+        nariz(p.pele, 0.075);
+        bigode(0x2a2a2a, 1.25);
+        for (const s of [-1, 1]) esfera(0.08, matCabelo, s * 0.33, 0.0, 0.05, 0.8, 1.3, 1, cabeca);
+        const chapeu = new THREE.Group();
+        const mC = mat(0x3a3f4d);
+        const aba = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.03, 24), mC);
+        aba.position.y = 0.27;
+        const copa = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.28, 20), mC);
+        copa.position.y = 0.42;
+        const fita = new THREE.Mesh(new THREE.CylinderGeometry(0.362, 0.366, 0.07, 20), mat(0x23262e));
+        fita.position.y = 0.32;
+        chapeu.add(aba, copa, fita);
+        chapeu.rotation.z = 0.06;
+        cabeca.add(chapeu);
+      }
+
+      if (p.estilo === "surfista") {
+        cabeca.add(gorro());
+        const topete = esfera(0.17, matCabelo, 0, 0.38, -0.1, 1.3, 0.7, 1.3, cabeca);
+        topete.rotation.x = -0.3;
+        sobrancelhas(p.cabelo, 0.03, -0.05);
+        sorriso();
+      }
+
+      if (p.estilo === "cowboy") {
+        sobrancelhas(0x5a2d0c, 0.045, -0.1);
+        nariz(0xf2a65a, 0.08);
+        bigode(0x7a3f1a, 1.5);
+        for (const s of [-1, 1]) caixa(0.06, 0.2, 0.1, matCabelo, s * 0.34, 0.05, -0.02, cabeca);
+        const chapeu = new THREE.Group();
+        const amarelo = mat(0xf4b82e);
+        const aba = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.035, 28), amarelo);
+        aba.position.y = 0.28;
+        const copa = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.32, 20), amarelo);
+        copa.position.y = 0.456;
+        const fita = new THREE.Mesh(new THREE.CylinderGeometry(0.365, 0.37, 0.08, 20), mat(0xb5532a));
+        fita.position.y = 0.34;
+        chapeu.add(aba, copa, fita);
+        for (const s of [-1, 1]) esfera(0.14, amarelo, s * 0.58, 0.36, 0, 1, 0.4, 1.4, chapeu);  // abas viradas para cima
+        cabeca.add(chapeu);
+      }
+
+      if (p.estilo === "pescador") {
+        sobrancelhas(0xffffff, 0.05, 0.1);
+        nariz(0xe8837a, 0.085);
+        bigode(0xffffff, 1.1);
+        const barba = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.6, 12), matCabelo);
+        barba.rotation.x = Math.PI;
+        barba.scale.z = 0.65;
+        barba.position.set(0, -0.4, -0.14);
+        cabeca.add(barba);
+        const matBone = mat(0x6b4a32);
+        cabeca.add(gorro(matBone));
+        const pala = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.22), matBone);
+        pala.position.set(0, 0.2, -0.4);
+        pala.rotation.x = 0.15;
+        cabeca.add(pala);
+      }
+
+      if (p.estilo === "ferreiro") {
+        sobrancelhas(0xffffff, 0.06, 0.3);
+        nariz(0xe8a48a, 0.09);
+        bigode(0xffffff, 1.9);
+        for (const s of [-1, 1]) esfera(0.1, matCabelo, s * 0.34, 0.05, 0.08, 0.8, 1.2, 1, cabeca);   // cabelo dos lados
+      }
+
+      if (p.estilo === "fazendeira") {
+        sobrancelhas(0x2a1a14, 0.035, -0.15);
+        bocaAberta();
+        esfera(0.32, matCabelo, 0, -0.6, 0.22, 1.15, 2.3, 0.7, cabeca);                       // cabelo comprido atrás
+        for (const s of [-1, 1]) esfera(0.14, matCabelo, s * 0.31, -0.15, -0.08, 0.7, 2.0, 0.8, cabeca);
+        const chapeu = new THREE.Group();
+        const palha = mat(0xc27b52);
+        const aba = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.03, 28), palha);
+        aba.position.y = 0.3;
+        const copa = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), palha);
+        copa.position.y = 0.3;
+        chapeu.add(aba, copa);
+        // pintainho em cima do chapéu
+        const amarelo = mat(0xffd23f);
+        esfera(0.1, amarelo, 0.05, 0.72, 0, 1, 1, 1, chapeu);
+        const bico = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.05, 6), mat(0xff8a1a));
+        bico.rotation.x = -Math.PI / 2;
+        bico.position.set(0.05, 0.72, -0.11);
+        chapeu.add(bico);
+        for (const s of [-1, 1]) esfera(0.015, matPreto, 0.05 + s * 0.04, 0.745, -0.085, 1, 1, 1, chapeu);
+        chapeu.rotation.x = 0.12;
+        cabeca.add(chapeu);
+      }
+
+      if (p.estilo === "pirata") {
+        sobrancelhas(0x2a1a14, 0.04, 0.15);
+        sorriso();
+        cabeca.add(gorro());
+        esfera(0.18, matCabelo, 0, -0.3, 0.3, 0.9, 2.0, 0.8, cabeca);                           // rabo de cavalo
+        for (const s of [-1, 1]) esfera(0.12, matCabelo, s * 0.28, 0.12, -0.2, 0.8, 1.3, 1, cabeca);  // franja
+        const chapeu = new THREE.Group();
+        const azul = mat(0x1f5f7a);
+        const aba = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.06, 3), azul);
+        aba.rotation.y = Math.PI;
+        aba.position.y = 0.3;
+        const copa = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.36, 0.2, 16), azul);
+        copa.position.y = 0.42;
+        const disco = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.02, 16), mat(0xf2b01e, { roughness: 0.4 }));
+        disco.rotation.x = Math.PI / 2;
+        disco.position.set(0, 0.42, -0.355);
+        const caveira = esfera(0.055, mat(0xf4f1ea), 0, 0.42, -0.372, 1, 1, 0.4, chapeu);
+        const pena = esfera(0.1, mat(0xc4212d), 0.35, 0.55, 0.1, 0.3, 0.3, 1.5, chapeu);
+        pena.rotation.z = -0.5;
+        chapeu.add(aba, copa, disco);
+        cabeca.add(chapeu);
+      }
+
       grupo.add(cabeca);
 
-      // Braços (pivô no ombro) com mão
+      // ---------- Braços (pivô no ombro) com mão ----------
       function fazerBraco(x) {
         const pivo = new THREE.Group();
         pivo.position.set(x, 1.25, 0);
-        const braco = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.5, 10), matRoupa);
+        const braco = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.5, 10), matManga);
         braco.position.y = -0.25;
+        pivo.add(braco);
+        if (p.puno) {
+          const puno = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.098, 0.08, 10), mat(p.puno, { roughness: 0.4 }));
+          puno.position.y = -0.47;
+          pivo.add(puno);
+        }
         const mao = new THREE.Group();
         mao.position.y = -0.55;
-        mao.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), matPele));
-        pivo.add(braco, mao);
+        mao.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), matMao));
+        pivo.add(mao);
         grupo.add(pivo);
         return { pivo, mao };
       }
@@ -419,7 +588,8 @@
     const estadoEl = document.getElementById("estado");
     function atualizarEstado() {
       estadoEl.innerHTML =
-        "Personagem: <b>" + PERSONAGENS[personagemAtual].nome + "</b><br>" +
+        "Personagem: <b>" + PERSONAGENS[personagemAtual].nome + "</b> (" +
+        (personagemAtual + 1) + "/" + PERSONAGENS.length + ")<br>" +
         "Espada: <b>" + DESENHOS[tipoAtual] + "</b> (" + RARIDADES[raridadeAtual].nome + ")";
     }
 
@@ -443,8 +613,9 @@
       if (raridades[e.code]) { raridadeAtual = raridades[e.code]; montarJogador(); }
       const tipos = { KeyZ: "katana", KeyX: "espada", KeyC: "sabre", KeyV: "rapieira" };
       if (tipos[e.code]) { tipoAtual = tipos[e.code]; montarJogador(); }
-      const chars = { Digit5: 0, Digit6: 1, Digit7: 2, Digit8: 3, Digit9: 4, Digit0: 5 };
-      if (e.code in chars) { personagemAtual = chars[e.code]; montarJogador(); }
+      const n = PERSONAGENS.length;
+      if (e.code === "ArrowRight") { personagemAtual = (personagemAtual + 1) % n; montarJogador(); }
+      if (e.code === "ArrowLeft")  { personagemAtual = (personagemAtual - 1 + n) % n; montarJogador(); }
     });
     addEventListener("keyup", (e) => (keys[e.code] = false));
 
