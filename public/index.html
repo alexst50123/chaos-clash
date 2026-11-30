@@ -13,8 +13,9 @@
 </head>
 <body>
   <div id="info" class="painel">Clica para jogar · WASD mover · Espaço saltar · Clique atacar<br>
-    1-4 raridade · Z X C V espada · ← → personagem</div>
-  <div id="estado" class="painel"></div>
+    ← → personagem · Z X C V espada · 1-4 raridade<br>
+    Ajustar espada na mão: I K (x) · J L (y) · U O (z)</div>
+  <div id="estado" class="painel">A carregar...</div>
 
   <script type="importmap">
     { "imports": {
@@ -25,6 +26,8 @@
 
   <script type="module">
     import * as THREE from "three";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 
     // ---------- Cena ----------
     const scene = new THREE.Scene();
@@ -73,7 +76,6 @@
     // =====================================================
     //                      ESPADAS
     // =====================================================
-    // Curvatura da katana: negativo = ponta para cima, positivo = ponta para baixo
     const CURVA_LAMINA = -0.15;
 
     const RARIDADES = {
@@ -205,372 +207,48 @@
     }
 
     // =====================================================
-    //                    PERSONAGENS
+    //            PERSONAGENS (modelos .glb KayKit)
     // =====================================================
-    // Campos opcionais: manga (cor dos braços), maos, bota, faixa (cinto), fivela,
-    // calcao (calções), puno (punhos), ombreiras
+    const PASTA_PERSONAGENS = "models/characters/";
+    const PASTA_ANIMACOES = "models/animations/";
+
     const PERSONAGENS = [
-      { nome: "Aventureiro", estilo: "curto",     roupa: 0xff8c1a, calcas: 0x5b3a1e, pele: 0xffd1a3, cabelo: 0x5a2d0c, escala: [1, 1] },
-      { nome: "Samurai",     estilo: "samurai",   roupa: 0x2b3a67, calcas: 0x1c1f2e, pele: 0xf1c9a0, cabelo: 0x151515, faixa: 0xd62828, escala: [1, 1.03] },
-      { nome: "Viking",      estilo: "viking",    roupa: 0x8a5a2b, calcas: 0x4a3520, pele: 0xffd1a3, cabelo: 0xd2691e, faixa: 0x5a3a1e, escala: [1.15, 1.08] },
-      { nome: "Mago",        estilo: "mago",      roupa: 0x5b3fd6, calcas: 0x2c2160, pele: 0xffe0bd, cabelo: 0xf2f2f2, escala: [0.95, 1.05] },
-      { nome: "Detetive",    estilo: "detetive",  roupa: 0x4a5d86, calcas: 0x36476b, pele: 0xf0b890, cabelo: 0x1a1a1a, faixa: 0x2a2a2a, bota: 0x2a2a2a, escala: [1, 1.05] },
-      { nome: "Surfista",    estilo: "surfista",  roupa: 0x2f5fd0, calcas: 0x6b6a4a, pele: 0xe0a070, cabelo: 0x7a4a2a, faixa: 0x6b6a4a, bota: 0xe0a070, calcao: true, escala: [0.98, 1.05] },
-      { nome: "Cowboy",      estilo: "cowboy",    roupa: 0xe23d28, calcas: 0x7a3f1a, pele: 0xf4b078, cabelo: 0x7a3f1a, faixa: 0x7a3f1a, maos: 0x7a3f1a, bota: 0x8a4b1f, puno: 0xf2b01e, fivela: 0xf2b01e, escala: [1.1, 0.95] },
-      { nome: "Pescador",    estilo: "pescador",  roupa: 0x5f6b3a, manga: 0xcfc3a5, calcas: 0x7a6a50, pele: 0xf0a58c, cabelo: 0xffffff, faixa: 0x5a3a1e, bota: 0x5a3a1e, fivela: 0xcfa23a, escala: [1.05, 0.95] },
-      { nome: "Ferreiro",    estilo: "ferreiro",  roupa: 0xd4575d, manga: 0xe8b090, calcas: 0x8a3a46, pele: 0xe8b090, cabelo: 0x5a3a3a, faixa: 0xc8962e, maos: 0x5a3f3a, bota: 0x6a3a6a, escala: [1.28, 0.88] },
-      { nome: "Fazendeira",  estilo: "fazendeira",roupa: 0x4457c9, manga: 0xd9453a, calcas: 0x4457c9, pele: 0xf0b8a0, cabelo: 0x3a2418, faixa: 0x4457c9, bota: 0x4a2f20, escala: [0.95, 1] },
-      { nome: "Pirata",      estilo: "pirata",    roupa: 0x1f5f7a, manga: 0xf4f1ea, calcas: 0x4a2f20, pele: 0xd9a066, cabelo: 0x3a2418, faixa: 0x4a2f20, bota: 0x4a2f20, fivela: 0xf2b01e, escala: [0.95, 1] },
+      { nome: "Cavaleiro",       ficheiro: "Knight.glb" },
+      { nome: "Bárbaro",         ficheiro: "Barbarian.glb" },
+      { nome: "Mago",            ficheiro: "Mage.glb" },
+      { nome: "Patrulheiro",     ficheiro: "Ranger.glb" },
+      { nome: "Ladino",          ficheiro: "Rogue.glb" },
+      { nome: "Ladino de capuz", ficheiro: "Rogue_Hooded.glb" },
     ];
 
-    function bandaEmVolta(raioCabeca, y, tubo, material) {
-      const r = Math.sqrt(raioCabeca * raioCabeca - y * y) + 0.004;
-      const banda = new THREE.Mesh(new THREE.TorusGeometry(r, tubo, 6, 24), material);
-      banda.rotation.x = Math.PI / 2;
-      banda.position.y = y;
-      return banda;
-    }
+    const FICHEIROS_ANIMACOES = ["Rig_Medium_General.glb", "Rig_Medium_MovementBasic.glb"];
 
-    function criarBoneco(p) {
-      const grupo = new THREE.Group();
-      const mat = (cor, extra = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: 0.6, ...extra });
+    const ESCALA_MODELO = 0.85;     // tamanho do personagem
+    const MODELO_ROT = Math.PI;     // se o personagem andar "de costas", põe 0
+    const ESPADA_ESCALA = 1.3;      // tamanho da espada na mão
+    const ESPADA_AJUSTE = { x: 0, y: Math.PI / 2, z: 0 };   // rotação da espada na mão (podes mexer com I K J L U O)
 
-      const matPele = mat(p.pele);
-      const matRoupa = mat(p.roupa);
-      const matManga = mat(p.manga ?? p.roupa);
-      const matMao = mat(p.maos ?? p.pele);
-      const matCalcas = mat(p.calcas);
-      const matCabelo = mat(p.cabelo);
-      const matBota = mat(p.bota ?? 0x3b2a1a);
-      const matFaixa = mat(p.faixa ?? 0x3b2a1a);
+    // Nomes das animações (as do pacote)
+    const ANIM_PARADO = "Idle_A";
+    const ANIM_ANDAR = "Walking_A";
+    const ANIM_CORRER = "Running_A";
+    const ANIM_SALTO_INICIO = "Jump_Start";
+    const ANIM_SALTO_AR = "Jump_Idle";
+    const ANIM_ATAQUE = "Throw";    // PROVISÓRIO: trocar pela animação de ataque com espada quando a tivermos
+    const ATAQUE_VEL = 1.8;
 
-      const caixa = (w, h, d, material, x, y, z, pai = grupo) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-        m.position.set(x, y, z);
-        pai.add(m);
-        return m;
-      };
-      const esfera = (r, material, x, y, z, sx = 1, sy = 1, sz = 1, pai = grupo) => {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), material);
-        m.position.set(x, y, z);
-        m.scale.set(sx, sy, sz);
-        pai.add(m);
-        return m;
-      };
+    const loader = new GLTFLoader();
+    const carregar = (url) => new Promise((ok, falha) => loader.load(url, ok, undefined, falha));
 
-      // ---------- Pernas (pivô na anca) ----------
-      function fazerPerna(x) {
-        const pivo = new THREE.Group();
-        pivo.position.set(x, 0.6, 0);
-        const perna = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.12, 0.11, 0.5, 10),
-          p.calcao ? matPele : matCalcas
-        );
-        perna.position.y = -0.25;
-        pivo.add(perna);
-        if (p.calcao) {
-          const calcao = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.13, 0.27, 10), matCalcas);
-          calcao.position.y = -0.135;
-          pivo.add(calcao);
-        }
-        const bota = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.34), matBota);
-        bota.position.set(0, -0.53, -0.04);
-        pivo.add(bota);
-        grupo.add(pivo);
-        return pivo;
-      }
-      const pernaD = fazerPerna(0.17);
-      const pernaE = fazerPerna(-0.17);
+    const clips = {};
+    const animacoesPronta = Promise.all(
+      FICHEIROS_ANIMACOES.map((f) => carregar(PASTA_ANIMACOES + f))
+    ).then((gltfs) => {
+      for (const g of gltfs) for (const c of g.animations) if (!clips[c.name]) clips[c.name] = c;
+    });
 
-      // ---------- Corpo e cinto ----------
-      const corpo = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.3, 4, 12), matRoupa);
-      corpo.scale.z = 0.75;
-      corpo.position.y = 0.95;
-      const cinto = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.08, 16), matFaixa);
-      cinto.scale.z = 0.75;
-      cinto.position.y = 0.78;
-      grupo.add(corpo, cinto);
-
-      if (p.fivela) caixa(0.1, 0.08, 0.03, mat(p.fivela, { roughness: 0.4 }), 0, 0.78, -0.245);
-
-      const peitoral = (cor, w, h, y, z = -0.233) => caixa(w, h, 0.02, mat(cor), 0, y, z);
-
-      // ---------- Detalhes do corpo ----------
-      if (p.estilo === "detetive") {
-        peitoral(0xf2f2f2, 0.17, 0.34, 1.02);        // camisa
-        peitoral(0xc1121f, 0.065, 0.3, 1.0, -0.245);   // gravata
-      }
-      if (p.estilo === "cowboy") {
-        const lenco = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.26, 3), mat(0x2a9d9d));
-        lenco.rotation.x = Math.PI;
-        lenco.scale.z = 0.35;
-        lenco.position.set(0, 1.14, -0.22);
-        grupo.add(lenco);
-      }
-      if (p.estilo === "ferreiro") {
-        esfera(0.3, matRoupa, 0, 0.88, -0.1, 1.1, 1, 0.8);                    // barriga
-        const matOuro = mat(0xc8962e, { roughness: 0.4 });
-        esfera(0.17, matOuro, 0.38, 1.33, 0, 1.3, 0.6, 1.1);                   // ombreiras
-        esfera(0.17, matOuro, -0.38, 1.33, 0, 1.3, 0.6, 1.1);
-        caixa(0.2, 0.2, 0.12, mat(0x9a6a2a), 0.28, 0.72, -0.12);               // bolsa
-        const fivela = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 8), matOuro);
-        fivela.rotation.x = Math.PI / 2;
-        fivela.position.set(0, 0.78, -0.25);
-        grupo.add(fivela);
-      }
-      if (p.estilo === "fazendeira") {
-        peitoral(0xd9453a, 0.34, 0.2, 1.2);                                    // camisa vermelha
-        for (const s of [-1, 1]) {
-          caixa(0.05, 0.25, 0.022, matRoupa, s * 0.1, 1.2, -0.245);           // alças
-          esfera(0.025, mat(0xf2b01e), s * 0.1, 1.08, -0.255);                  // botões
-        }
-      }
-      if (p.estilo === "pirata") {
-        peitoral(0xf4f1ea, 0.3, 0.22, 1.17);                                   // blusa
-      }
-
-      // ---------- Cabeça (a cara fica virada para -Z) ----------
-      const cabeca = new THREE.Group();
-      cabeca.position.y = 1.62;
-      cabeca.add(new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 16), matPele));
-
-      const matBranco = mat(0xffffff);
-      const matPreto = mat(0x111111);
-      for (const x of [-0.14, 0.14]) {
-        const olho = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), matBranco);
-        olho.position.set(x, 0.04, -0.29);
-        const pupila = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), matPreto);
-        pupila.position.set(x, 0.04, -0.355);
-        cabeca.add(olho, pupila);
-      }
-
-      const gorro = (material = matCabelo) => {
-        const g = new THREE.Mesh(
-          new THREE.SphereGeometry(0.385, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
-          material
-        );
-        g.position.z = 0.03;
-        g.rotation.x = 0.5;
-        return g;
-      };
-      const sobrancelhas = (cor, esp = 0.035, ang = 0.15) => {
-        const m = mat(cor);
-        for (const s of [-1, 1]) {
-          const b = new THREE.Mesh(new THREE.BoxGeometry(0.15, esp, 0.03), m);
-          b.position.set(s * 0.14, 0.17, -0.325);
-          b.rotation.z = s * ang;
-          cabeca.add(b);
-        }
-      };
-      const nariz = (cor, r) => {
-        const n = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat(cor));
-        n.position.set(0, -0.04, -0.355);
-        cabeca.add(n);
-      };
-      const bigode = (cor, tam) => {
-        const m = mat(cor);
-        for (const s of [-1, 1]) {
-          const b = new THREE.Mesh(new THREE.SphereGeometry(0.085 * tam, 10, 8), m);
-          b.position.set(s * 0.1 * tam, -0.1, -0.33);
-          b.scale.set(1.5, 0.7, 0.8);
-          b.rotation.z = -s * 0.35;
-          cabeca.add(b);
-        }
-      };
-      const sorriso = () => {
-        const b = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.014, 6, 12, Math.PI), mat(0x7a2a2a));
-        b.rotation.z = Math.PI;
-        b.position.set(0, -0.1, -0.335);
-        cabeca.add(b);
-      };
-      const bocaAberta = () => {
-        const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(0x5a1a1a));
-        b.scale.set(1.1, 0.8, 0.4);
-        b.position.set(0, -0.13, -0.34);
-        cabeca.add(b);
-      };
-
-      if (p.estilo === "curto") {
-        cabeca.add(gorro());
-      }
-
-      if (p.estilo === "samurai") {
-        cabeca.add(gorro());
-        esfera(0.12, matCabelo, 0, 0.4, 0.17, 1, 1, 1, cabeca);
-        cabeca.add(bandaEmVolta(0.36, 0.17, 0.03, matFaixa));
-      }
-
-      if (p.estilo === "viking") {
-        cabeca.add(gorro());
-        cabeca.add(bandaEmVolta(0.36, 0.17, 0.035, matFaixa));
-        esfera(0.3, matCabelo, 0, -0.12, 0.22, 1, 1.3, 0.7, cabeca);   // cabelo atrás
-        esfera(0.2, matCabelo, 0, -0.27, -0.2, 1.2, 1.1, 0.8, cabeca); // barba
-      }
-
-      if (p.estilo === "mago") {
-        const chapeu = new THREE.Group();
-        const matChapeu = mat(0x3d2b9e);
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.75, 16), matChapeu);
-        cone.position.y = 0.655;
-        const aba = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.04, 20), matChapeu);
-        aba.position.y = 0.28;
-        const fita = new THREE.Mesh(new THREE.CylinderGeometry(0.375, 0.4, 0.07, 16), mat(0xffd24a));
-        fita.position.y = 0.34;
-        chapeu.add(cone, aba, fita);
-        chapeu.rotation.z = 0.12;
-        cabeca.add(chapeu);
-
-        const barba = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 10), matCabelo);
-        barba.rotation.x = Math.PI;
-        barba.scale.z = 0.6;
-        barba.position.set(0, -0.4, -0.14);
-        cabeca.add(barba);
-      }
-
-      if (p.estilo === "detetive") {
-        sobrancelhas(0x1c1c1c, 0.05, 0.2);
-        nariz(p.pele, 0.075);
-        bigode(0x2a2a2a, 1.25);
-        for (const s of [-1, 1]) esfera(0.08, matCabelo, s * 0.33, 0.0, 0.05, 0.8, 1.3, 1, cabeca);
-        const chapeu = new THREE.Group();
-        const mC = mat(0x3a3f4d);
-        const aba = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.03, 24), mC);
-        aba.position.y = 0.27;
-        const copa = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.28, 20), mC);
-        copa.position.y = 0.42;
-        const fita = new THREE.Mesh(new THREE.CylinderGeometry(0.362, 0.366, 0.07, 20), mat(0x23262e));
-        fita.position.y = 0.32;
-        chapeu.add(aba, copa, fita);
-        chapeu.rotation.z = 0.06;
-        cabeca.add(chapeu);
-      }
-
-      if (p.estilo === "surfista") {
-        cabeca.add(gorro());
-        const topete = esfera(0.17, matCabelo, 0, 0.38, -0.1, 1.3, 0.7, 1.3, cabeca);
-        topete.rotation.x = -0.3;
-        sobrancelhas(p.cabelo, 0.03, -0.05);
-        sorriso();
-      }
-
-      if (p.estilo === "cowboy") {
-        sobrancelhas(0x5a2d0c, 0.045, -0.1);
-        nariz(0xf2a65a, 0.08);
-        bigode(0x7a3f1a, 1.5);
-        for (const s of [-1, 1]) caixa(0.06, 0.2, 0.1, matCabelo, s * 0.34, 0.05, -0.02, cabeca);
-        const chapeu = new THREE.Group();
-        const amarelo = mat(0xf4b82e);
-        const aba = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.035, 28), amarelo);
-        aba.position.y = 0.28;
-        const copa = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.32, 20), amarelo);
-        copa.position.y = 0.456;
-        const fita = new THREE.Mesh(new THREE.CylinderGeometry(0.365, 0.37, 0.08, 20), mat(0xb5532a));
-        fita.position.y = 0.34;
-        chapeu.add(aba, copa, fita);
-        for (const s of [-1, 1]) esfera(0.14, amarelo, s * 0.58, 0.36, 0, 1, 0.4, 1.4, chapeu);  // abas viradas para cima
-        cabeca.add(chapeu);
-      }
-
-      if (p.estilo === "pescador") {
-        sobrancelhas(0xffffff, 0.05, 0.1);
-        nariz(0xe8837a, 0.085);
-        bigode(0xffffff, 1.1);
-        const barba = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.6, 12), matCabelo);
-        barba.rotation.x = Math.PI;
-        barba.scale.z = 0.65;
-        barba.position.set(0, -0.4, -0.14);
-        cabeca.add(barba);
-        const matBone = mat(0x6b4a32);
-        cabeca.add(gorro(matBone));
-        const pala = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.22), matBone);
-        pala.position.set(0, 0.2, -0.4);
-        pala.rotation.x = 0.15;
-        cabeca.add(pala);
-      }
-
-      if (p.estilo === "ferreiro") {
-        sobrancelhas(0xffffff, 0.06, 0.3);
-        nariz(0xe8a48a, 0.09);
-        bigode(0xffffff, 1.9);
-        for (const s of [-1, 1]) esfera(0.1, matCabelo, s * 0.34, 0.05, 0.08, 0.8, 1.2, 1, cabeca);   // cabelo dos lados
-      }
-
-      if (p.estilo === "fazendeira") {
-        sobrancelhas(0x2a1a14, 0.035, -0.15);
-        bocaAberta();
-        esfera(0.32, matCabelo, 0, -0.6, 0.22, 1.15, 2.3, 0.7, cabeca);                       // cabelo comprido atrás
-        for (const s of [-1, 1]) esfera(0.14, matCabelo, s * 0.31, -0.15, -0.08, 0.7, 2.0, 0.8, cabeca);
-        const chapeu = new THREE.Group();
-        const palha = mat(0xc27b52);
-        const aba = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.03, 28), palha);
-        aba.position.y = 0.3;
-        const copa = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), palha);
-        copa.position.y = 0.3;
-        chapeu.add(aba, copa);
-        // pintainho em cima do chapéu
-        const amarelo = mat(0xffd23f);
-        esfera(0.1, amarelo, 0.05, 0.72, 0, 1, 1, 1, chapeu);
-        const bico = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.05, 6), mat(0xff8a1a));
-        bico.rotation.x = -Math.PI / 2;
-        bico.position.set(0.05, 0.72, -0.11);
-        chapeu.add(bico);
-        for (const s of [-1, 1]) esfera(0.015, matPreto, 0.05 + s * 0.04, 0.745, -0.085, 1, 1, 1, chapeu);
-        chapeu.rotation.x = 0.12;
-        cabeca.add(chapeu);
-      }
-
-      if (p.estilo === "pirata") {
-        sobrancelhas(0x2a1a14, 0.04, 0.15);
-        sorriso();
-        cabeca.add(gorro());
-        esfera(0.18, matCabelo, 0, -0.3, 0.3, 0.9, 2.0, 0.8, cabeca);                           // rabo de cavalo
-        for (const s of [-1, 1]) esfera(0.12, matCabelo, s * 0.28, 0.12, -0.2, 0.8, 1.3, 1, cabeca);  // franja
-        const chapeu = new THREE.Group();
-        const azul = mat(0x1f5f7a);
-        const aba = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.06, 3), azul);
-        aba.rotation.y = Math.PI;
-        aba.position.y = 0.3;
-        const copa = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.36, 0.2, 16), azul);
-        copa.position.y = 0.42;
-        const disco = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.02, 16), mat(0xf2b01e, { roughness: 0.4 }));
-        disco.rotation.x = Math.PI / 2;
-        disco.position.set(0, 0.42, -0.355);
-        const caveira = esfera(0.055, mat(0xf4f1ea), 0, 0.42, -0.372, 1, 1, 0.4, chapeu);
-        const pena = esfera(0.1, mat(0xc4212d), 0.35, 0.55, 0.1, 0.3, 0.3, 1.5, chapeu);
-        pena.rotation.z = -0.5;
-        chapeu.add(aba, copa, disco);
-        cabeca.add(chapeu);
-      }
-
-      grupo.add(cabeca);
-
-      // ---------- Braços (pivô no ombro) com mão ----------
-      function fazerBraco(x) {
-        const pivo = new THREE.Group();
-        pivo.position.set(x, 1.25, 0);
-        const braco = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.5, 10), matManga);
-        braco.position.y = -0.25;
-        pivo.add(braco);
-        if (p.puno) {
-          const puno = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.098, 0.08, 10), mat(p.puno, { roughness: 0.4 }));
-          puno.position.y = -0.47;
-          pivo.add(puno);
-        }
-        const mao = new THREE.Group();
-        mao.position.y = -0.55;
-        mao.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), matMao));
-        pivo.add(mao);
-        grupo.add(pivo);
-        return { pivo, mao };
-      }
-      const d = fazerBraco(0.4);
-      const e = fazerBraco(-0.4);
-
-      grupo.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-      grupo.scale.set(p.escala[0], p.escala[1], p.escala[0]);
-
-      return { grupo, cabeca, pernaD, pernaE, bracoD: d.pivo, maoD: d.mao, bracoE: e.pivo };
-    }
+    const cacheGltf = {};
+    const obterGltf = (i) => (cacheGltf[PERSONAGENS[i].ficheiro] ??= carregar(PASTA_PERSONAGENS + PERSONAGENS[i].ficheiro));
 
     // =====================================================
     //                       JOGADOR
@@ -578,44 +256,133 @@
     const player = new THREE.Group();
     scene.add(player);
 
-    const ANGULO_BRACO_D = 1.2;    // braço da espada à frente (maior = mão mais alta)
-    const LADO_BRACO_D = -0.25;    // braço da espada ligeiramente para o centro
     let boneco = null;
     let raridadeAtual = "comum";
     let tipoAtual = "katana";
     let personagemAtual = 0;
+    let atacando = false;
+    let tAtaque = 0;
+    let pedido = 0;
+    let mensagem = "";
 
     const estadoEl = document.getElementById("estado");
     function atualizarEstado() {
       estadoEl.innerHTML =
+        (mensagem ? "<b>" + mensagem + "</b><br>" : "") +
         "Personagem: <b>" + PERSONAGENS[personagemAtual].nome + "</b> (" +
         (personagemAtual + 1) + "/" + PERSONAGENS.length + ")<br>" +
-        "Espada: <b>" + DESENHOS[tipoAtual] + "</b> (" + RARIDADES[raridadeAtual].nome + ")";
+        "Espada: <b>" + DESENHOS[tipoAtual] + "</b> (" + RARIDADES[raridadeAtual].nome + ")<br>" +
+        "Ajuste: x " + ESPADA_AJUSTE.x.toFixed(2) + " · y " + ESPADA_AJUSTE.y.toFixed(2) +
+        " · z " + ESPADA_AJUSTE.z.toFixed(2);
     }
 
-    function montarJogador() {
-      if (boneco) player.remove(boneco.grupo);
-      boneco = criarBoneco(PERSONAGENS[personagemAtual]);
+    function aplicarAjusteEspada() {
+      if (boneco && boneco.espada) {
+        boneco.espada.rotation.set(ESPADA_AJUSTE.x, ESPADA_AJUSTE.y, ESPADA_AJUSTE.z);
+      }
+    }
+
+    // Prende a espada ao osso da mão direita do personagem
+    function montarEspada() {
+      if (!boneco) return;
+      if (boneco.espada && boneco.slot) boneco.slot.remove(boneco.espada);
       boneco.espada = criarEspada(raridadeAtual, tipoAtual);
-      boneco.maoD.add(boneco.espada);
-      boneco.bracoD.rotation.x = ANGULO_BRACO_D;
-      boneco.bracoD.rotation.z = LADO_BRACO_D;
-      player.add(boneco.grupo);
+      boneco.espada.scale.setScalar(ESPADA_ESCALA);
+      if (boneco.slot) {
+        boneco.slot.add(boneco.espada);
+        aplicarAjusteEspada();
+      } else {
+        console.warn("Não encontrei o osso da mão direita (handslot.r)");
+      }
       atualizarEstado();
+    }
+
+    async function montarJogador() {
+      const meu = ++pedido;
+      mensagem = "A carregar o personagem...";
+      atualizarEstado();
+      try {
+        await animacoesPronta;
+        const gltf = await obterGltf(personagemAtual);
+        if (meu !== pedido) return;   // entretanto escolheste outro
+
+        if (boneco) {
+          boneco.mixer.stopAllAction();
+          player.remove(boneco.grupo);
+        }
+
+        const modelo = SkeletonUtils.clone(gltf.scene);
+        modelo.traverse((o) => {
+          if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+        });
+
+        const grupo = new THREE.Group();
+        grupo.rotation.y = MODELO_ROT;
+        grupo.scale.setScalar(ESCALA_MODELO);
+        grupo.add(modelo);
+        player.add(grupo);
+
+        const mixer = new THREE.AnimationMixer(modelo);
+        const accoes = {};
+        const accao = (nome) => (accoes[nome] ??= clips[nome] ? mixer.clipAction(clips[nome]) : null);
+
+        // os nomes dos ossos perdem os pontos ao carregar ("handslot.r" -> "handslotr")
+        let slot = null;
+        modelo.traverse((o) => { if (o.name.replace(/\./g, "") === "handslotr") slot = o; });
+
+        const novo = { grupo, modelo, mixer, accao, slot, atual: null, espada: null };
+        mixer.addEventListener("finished", (e) => {
+          if (e.action === novo.accao(ANIM_ATAQUE)) atacando = false;
+        });
+
+        boneco = novo;
+        atacando = false;
+        mensagem = "";
+        montarEspada();
+      } catch (erro) {
+        console.error("Erro a carregar o personagem:", erro);
+        mensagem = "Erro a carregar (vê a consola, F12)";
+        atualizarEstado();
+      }
     }
     montarJogador();
 
+    // Toca uma animação com transição suave
+    function tocar(nome, { loop = true, fade = 0.2, vel = 1 } = {}) {
+      if (!boneco) return;
+      const nova = boneco.accao(nome);
+      if (!nova || boneco.atual === nova) return;
+      nova.reset();
+      nova.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+      nova.clampWhenFinished = !loop;
+      nova.timeScale = vel;
+      nova.fadeIn(fade).play();
+      if (boneco.atual) boneco.atual.fadeOut(fade);
+      boneco.atual = nova;
+    }
+
     // ---------- Controlos ----------
     const keys = {};
+    const AJUSTES = {
+      KeyI: ["x", 0.1], KeyK: ["x", -0.1],
+      KeyJ: ["y", 0.1], KeyL: ["y", -0.1],
+      KeyU: ["z", 0.1], KeyO: ["z", -0.1],
+    };
     addEventListener("keydown", (e) => {
       keys[e.code] = true;
       const raridades = { Digit1: "comum", Digit2: "rara", Digit3: "epica", Digit4: "lendaria" };
-      if (raridades[e.code]) { raridadeAtual = raridades[e.code]; montarJogador(); }
+      if (raridades[e.code]) { raridadeAtual = raridades[e.code]; montarEspada(); }
       const tipos = { KeyZ: "katana", KeyX: "espada", KeyC: "sabre", KeyV: "rapieira" };
-      if (tipos[e.code]) { tipoAtual = tipos[e.code]; montarJogador(); }
+      if (tipos[e.code]) { tipoAtual = tipos[e.code]; montarEspada(); }
       const n = PERSONAGENS.length;
       if (e.code === "ArrowRight") { personagemAtual = (personagemAtual + 1) % n; montarJogador(); }
       if (e.code === "ArrowLeft")  { personagemAtual = (personagemAtual - 1 + n) % n; montarJogador(); }
+      if (e.code in AJUSTES) {
+        const [eixo, delta] = AJUSTES[e.code];
+        ESPADA_AJUSTE[eixo] += delta;
+        aplicarAjusteEspada();
+        atualizarEstado();
+      }
     });
     addEventListener("keyup", (e) => (keys[e.code] = false));
 
@@ -629,6 +396,14 @@
       pitch = Math.max(0.05, Math.min(1.2, pitch));
     });
 
+    addEventListener("mousedown", (e) => {
+      if (e.button === 0 && document.pointerLockElement === renderer.domElement && boneco && !atacando) {
+        atacando = true;
+        tAtaque = 0;
+        tocar(ANIM_ATAQUE, { loop: false, fade: 0.08, vel: ATAQUE_VEL });
+      }
+    });
+
     addEventListener("resize", () => {
       camera.aspect = innerWidth / innerHeight;
       camera.updateProjectionMatrix();
@@ -639,49 +414,9 @@
     const SPEED = 9, GRAVITY = 30, JUMP = 12, CAM_DIST = 9;
     let vy = 0;
     let onGround = true;
-    let animT = 0;
-    const clock = new THREE.Clock();
-
-    // ---------- Ataque: levanta a espada e corta para baixo ----------
-    let atacando = false;
-    let tAtaque = 0;
-    addEventListener("mousedown", (e) => {
-      if (e.button === 0 && document.pointerLockElement === renderer.domElement && !atacando) {
-        atacando = true;
-        tAtaque = 0;
-      }
-    });
-
-    // braco  = quanto o braço sobe à frente
-    // lamina = direção da lâmina no plano frente/cima:
-    //          0 = para cima, -1.57 = para a frente na horizontal, -3.14 = para baixo
-    const REPOUSO  = { braco: ANGULO_BRACO_D, lamina: -0.96 };
-    const PREPARAR = { braco: 3.3, lamina: 0.9 };
-    const GOLPE    = { braco: 1.2, lamina: -2.4 };
-    const mix = (a, b, k) => a + (b - a) * k;
-    const entre = (de, para, k) => ({
-      braco: mix(de.braco, para.braco, k),
-      lamina: mix(de.lamina, para.lamina, k),
-    });
-
-    function poseAtaque(t) {
-      if (t < 0.18) return entre(REPOUSO, PREPARAR, 1 - Math.pow(1 - t / 0.18, 2));
-      if (t < 0.32) return entre(PREPARAR, GOLPE, Math.pow((t - 0.18) / 0.14, 2));
-      if (t < 0.60) { const k = (t - 0.32) / 0.28; return entre(GOLPE, REPOUSO, k * k * (3 - 2 * k)); }
-      return null;
-    }
-
-    // Orienta a espada no espaço do corpo (o fio vai sempre à frente no corte)
-    const EIXO_X = new THREE.Vector3(1, 0, 0);
-    const Q_ROLL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
-    const _q = new THREE.Quaternion();
-
-    function posicionarEspada(a) {
-      _q.setFromAxisAngle(EIXO_X, a).multiply(Q_ROLL);
-      boneco.espada.quaternion.copy(boneco.bracoD.quaternion).invert().multiply(_q);
-    }
-
+    let tAr = 0;
     let velX = 0, velZ = 0;
+    const clock = new THREE.Clock();
 
     function loop() {
       const dt = Math.min(clock.getDelta(), 0.05);
@@ -704,7 +439,7 @@
         alvoVZ = dz * SPEED;
       }
 
-      // aceleração suave (a direção não muda de repente)
+      // aceleração suave
       const acel = 1 - Math.exp(-12 * dt);
       velX += (alvoVX - velX) * acel;
       velZ += (alvoVZ - velZ) * acel;
@@ -717,7 +452,6 @@
         let diff = alvo - player.rotation.y;
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));
         player.rotation.y += diff * (1 - Math.exp(-14 * dt));
-        animT += dt * (vel / SPEED) * 11;
       }
 
       const dist = Math.hypot(player.position.x, player.position.z);
@@ -732,36 +466,30 @@
       player.position.y += vy * dt;
       if (player.position.y <= 0) { player.position.y = 0; vy = 0; onGround = true; }
 
-      // animação de andar
-      const balanco = (vel > 0.5 && onGround) ? Math.sin(animT) * 0.8 : 0;
-      const suave = (parte, alvo) => { parte.rotation.x += (alvo - parte.rotation.x) * 0.35; };
-      suave(boneco.pernaD, balanco);
-      suave(boneco.pernaE, -balanco);
-      suave(boneco.bracoE, -balanco * 0.9);
-
-      // ataque / guarda (só a mão direita segura a espada)
-      let anguloLamina = REPOUSO.lamina;
-      if (atacando) {
-        tAtaque += dt;
-        const p = poseAtaque(tAtaque);
-        if (p) {
-          boneco.bracoD.rotation.x = p.braco;
-          boneco.bracoD.rotation.z = LADO_BRACO_D;
-          anguloLamina = p.lamina;
-        } else {
-          atacando = false;
+      // animações
+      if (boneco) {
+        if (atacando) {
+          tAtaque += dt;
+          if (tAtaque > 1.5) atacando = false;   // segurança
         }
+        if (!atacando) {
+          if (!onGround) {
+            tAr += dt;
+            if (tAr < 0.35) tocar(ANIM_SALTO_INICIO, { loop: false, fade: 0.08 });
+            else tocar(ANIM_SALTO_AR);
+          } else {
+            tAr = 0;
+            if (vel > 5) tocar(ANIM_CORRER);
+            else if (vel > 0.5) tocar(ANIM_ANDAR);
+            else tocar(ANIM_PARADO);
+          }
+        }
+        boneco.mixer.update(dt);
       }
-      if (!atacando) {
-        suave(boneco.bracoD, REPOUSO.braco + balanco * 0.08);
-        boneco.bracoD.rotation.z += (LADO_BRACO_D - boneco.bracoD.rotation.z) * 0.35;
-        anguloLamina = REPOUSO.lamina;
-      }
-      posicionarEspada(anguloLamina);
 
       // câmara em terceira pessoa
       const target = player.position.clone();
-      target.y += 1.5;
+      target.y += 1.6;
       camera.position.set(
         target.x + Math.sin(yaw) * Math.cos(pitch) * CAM_DIST,
         target.y + Math.sin(pitch) * CAM_DIST,
