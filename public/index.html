@@ -8,13 +8,13 @@
     .painel { position: fixed; color: #fff; background: rgba(0,0,0,.45);
               padding: 8px 12px; border-radius: 8px; font-size: 14px; pointer-events: none; }
     #info { top: 10px; left: 10px; }
-    #estado { top: 10px; right: 10px; text-align: right; }
+    #estado { top: 10px; right: 10px; text-align: right; max-width: 420px; }
   </style>
 </head>
 <body>
   <div id="info" class="painel">Clica para jogar · WASD mover · Espaço saltar · Clique atacar<br>
     ← → personagem · Z X C V espada · 1-4 raridade<br>
-    Ajustar espada na mão: I K (x) · J L (y) · U O (z)</div>
+    B postura da espada · afinar: I K · J L · U O</div>
   <div id="estado" class="painel">A carregar...</div>
 
   <script type="importmap">
@@ -226,7 +226,14 @@
     const ESCALA_MODELO = 0.85;     // tamanho do personagem
     const MODELO_ROT = Math.PI;     // se o personagem andar "de costas", põe 0
     const ESPADA_ESCALA = 1.3;      // tamanho da espada na mão
-    const ESPADA_AJUSTE = { x: 0, y: Math.PI / 2, z: 0 };   // rotação da espada na mão (podes mexer com I K J L U O)
+
+    // Posturas da espada na mão (rotação relativa ao osso da mão, calculada a partir da pose "parado")
+    const POSTURAS = [
+      { nome: "Diagonal 35°", q: [-0.1265, 0.0399, 0.2981, 0.9453] },
+      { nome: "Diagonal 60°", q: [-0.1148, 0.0663, 0.4956, 0.8584] },
+      { nome: "Vertical",     q: [-0.0938, 0.0938, 0.7009, 0.7009] },
+      { nome: "Horizontal",   q: [-0.1326, 0, 0, 0.9912] },
+    ];
 
     // Nomes das animações (as do pacote)
     const ANIM_PARADO = "Idle_A";
@@ -238,7 +245,10 @@
     const ATAQUE_VEL = 1.8;
 
     const loader = new GLTFLoader();
-    const carregar = (url) => new Promise((ok, falha) => loader.load(url, ok, undefined, falha));
+    // carrega um ficheiro e, se falhar, diz QUAL ficheiro falhou
+    const carregar = (url) => new Promise((ok, falha) =>
+      loader.load(url, ok, undefined, (e) => falha(new Error(url + " -> " + (e && e.message ? e.message : e))))
+    );
 
     const clips = {};
     const animacoesPronta = Promise.all(
@@ -248,7 +258,13 @@
     });
 
     const cacheGltf = {};
-    const obterGltf = (i) => (cacheGltf[PERSONAGENS[i].ficheiro] ??= carregar(PASTA_PERSONAGENS + PERSONAGENS[i].ficheiro));
+    function obterGltf(i) {
+      const f = PERSONAGENS[i].ficheiro;
+      if (!cacheGltf[f]) {
+        cacheGltf[f] = carregar(PASTA_PERSONAGENS + f).catch((e) => { delete cacheGltf[f]; throw e; });
+      }
+      return cacheGltf[f];
+    }
 
     // =====================================================
     //                       JOGADOR
@@ -260,6 +276,9 @@
     let raridadeAtual = "comum";
     let tipoAtual = "katana";
     let personagemAtual = 0;
+    let personagemMostrado = -1;
+    let posturaAtual = 0;
+    const espadaQuat = new THREE.Quaternion(...POSTURAS[0].q);
     let atacando = false;
     let tAtaque = 0;
     let pedido = 0;
@@ -267,22 +286,21 @@
 
     const estadoEl = document.getElementById("estado");
     function atualizarEstado() {
+      const e = new THREE.Euler().setFromQuaternion(espadaQuat);
       estadoEl.innerHTML =
         (mensagem ? "<b>" + mensagem + "</b><br>" : "") +
         "Personagem: <b>" + PERSONAGENS[personagemAtual].nome + "</b> (" +
         (personagemAtual + 1) + "/" + PERSONAGENS.length + ")<br>" +
         "Espada: <b>" + DESENHOS[tipoAtual] + "</b> (" + RARIDADES[raridadeAtual].nome + ")<br>" +
-        "Ajuste: x " + ESPADA_AJUSTE.x.toFixed(2) + " · y " + ESPADA_AJUSTE.y.toFixed(2) +
-        " · z " + ESPADA_AJUSTE.z.toFixed(2);
+        "Postura: <b>" + POSTURAS[posturaAtual].nome + "</b><br>" +
+        "Rotação: " + e.x.toFixed(2) + " · " + e.y.toFixed(2) + " · " + e.z.toFixed(2);
     }
 
     function aplicarAjusteEspada() {
-      if (boneco && boneco.espada) {
-        boneco.espada.rotation.set(ESPADA_AJUSTE.x, ESPADA_AJUSTE.y, ESPADA_AJUSTE.z);
-      }
+      if (boneco && boneco.espada) boneco.espada.quaternion.copy(espadaQuat);
     }
 
-    // Prende a espada ao osso da mão direita do personagem
+    // Prende a espada ao osso da mão direita
     function montarEspada() {
       if (!boneco) return;
       if (boneco.espada && boneco.slot) boneco.slot.remove(boneco.espada);
@@ -297,30 +315,41 @@
       atualizarEstado();
     }
 
+    function mudarPersonagem(dir) {
+      const n = PERSONAGENS.length;
+      let i = personagemAtual;
+      for (let k = 0; k < n; k++) {
+        i = (i + dir + n) % n;
+        if (!PERSONAGENS[i].falhou) break;
+      }
+      personagemAtual = i;
+      montarJogador();
+    }
+
     async function montarJogador() {
       const meu = ++pedido;
-      mensagem = "A carregar o personagem...";
+      const idx = personagemAtual;
+      const ficheiro = PERSONAGENS[idx].ficheiro;
+      mensagem = "A carregar " + PERSONAGENS[idx].nome + "...";
       atualizarEstado();
       try {
         await animacoesPronta;
-        const gltf = await obterGltf(personagemAtual);
+        const gltf = await obterGltf(idx);
         if (meu !== pedido) return;   // entretanto escolheste outro
 
-        if (boneco) {
-          boneco.mixer.stopAllAction();
-          player.remove(boneco.grupo);
-        }
-
+        // constrói tudo primeiro; só depois troca o personagem antigo
         const modelo = SkeletonUtils.clone(gltf.scene);
+        let esqueletoOk = true;
         modelo.traverse((o) => {
           if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+          if (o.isSkinnedMesh && (!o.skeleton || o.skeleton.bones.some((b) => !b))) esqueletoOk = false;
         });
+        if (!esqueletoOk) throw new Error(ficheiro + " -> esqueleto incompleto");
 
         const grupo = new THREE.Group();
         grupo.rotation.y = MODELO_ROT;
         grupo.scale.setScalar(ESCALA_MODELO);
         grupo.add(modelo);
-        player.add(grupo);
 
         const mixer = new THREE.AnimationMixer(modelo);
         const accoes = {};
@@ -335,13 +364,26 @@
           if (e.action === novo.accao(ANIM_ATAQUE)) atacando = false;
         });
 
+        if (boneco) {
+          boneco.mixer.stopAllAction();
+          player.remove(boneco.grupo);
+        }
+        player.add(grupo);
         boneco = novo;
+        personagemMostrado = idx;
         atacando = false;
         mensagem = "";
         montarEspada();
       } catch (erro) {
         console.error("Erro a carregar o personagem:", erro);
-        mensagem = "Erro a carregar (vê a consola, F12)";
+        if (meu !== pedido) return;
+        PERSONAGENS[idx].falhou = true;
+        mensagem = "Falhou: " + ficheiro + " (ver consola, F12)";
+        if (personagemMostrado >= 0) {
+          personagemAtual = personagemMostrado;     // volta ao que está no ecrã
+        } else if (PERSONAGENS.some((p) => !p.falhou)) {
+          mudarPersonagem(1);                        // ainda não há nenhum: tenta o seguinte
+        }
         atualizarEstado();
       }
     }
@@ -363,23 +405,31 @@
 
     // ---------- Controlos ----------
     const keys = {};
+    const EIXOS = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
     const AJUSTES = {
       KeyI: ["x", 0.1], KeyK: ["x", -0.1],
       KeyJ: ["y", 0.1], KeyL: ["y", -0.1],
       KeyU: ["z", 0.1], KeyO: ["z", -0.1],
     };
+    const _rot = new THREE.Quaternion();
+
     addEventListener("keydown", (e) => {
       keys[e.code] = true;
       const raridades = { Digit1: "comum", Digit2: "rara", Digit3: "epica", Digit4: "lendaria" };
       if (raridades[e.code]) { raridadeAtual = raridades[e.code]; montarEspada(); }
       const tipos = { KeyZ: "katana", KeyX: "espada", KeyC: "sabre", KeyV: "rapieira" };
       if (tipos[e.code]) { tipoAtual = tipos[e.code]; montarEspada(); }
-      const n = PERSONAGENS.length;
-      if (e.code === "ArrowRight") { personagemAtual = (personagemAtual + 1) % n; montarJogador(); }
-      if (e.code === "ArrowLeft")  { personagemAtual = (personagemAtual - 1 + n) % n; montarJogador(); }
+      if (e.code === "ArrowRight") mudarPersonagem(1);
+      if (e.code === "ArrowLeft") mudarPersonagem(-1);
+      if (e.code === "KeyB") {
+        posturaAtual = (posturaAtual + 1) % POSTURAS.length;
+        espadaQuat.set(...POSTURAS[posturaAtual].q);
+        aplicarAjusteEspada();
+        atualizarEstado();
+      }
       if (e.code in AJUSTES) {
         const [eixo, delta] = AJUSTES[e.code];
-        ESPADA_AJUSTE[eixo] += delta;
+        espadaQuat.premultiply(_rot.setFromAxisAngle(EIXOS[eixo], delta)).normalize();
         aplicarAjusteEspada();
         atualizarEstado();
       }
@@ -419,86 +469,97 @@
     const clock = new THREE.Clock();
 
     function loop() {
-      const dt = Math.min(clock.getDelta(), 0.05);
+      requestAnimationFrame(loop);   // primeiro: o jogo nunca pára por causa de um erro
+      try {
+        const dt = Math.min(clock.getDelta(), 0.05);
 
-      let mx = 0, mz = 0;
-      if (keys.KeyW) mz += 1;
-      if (keys.KeyS) mz -= 1;
-      if (keys.KeyD) mx += 1;
-      if (keys.KeyA) mx -= 1;
+        let mx = 0, mz = 0;
+        if (keys.KeyW) mz += 1;
+        if (keys.KeyS) mz -= 1;
+        if (keys.KeyD) mx += 1;
+        if (keys.KeyA) mx -= 1;
 
-      const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-      const rx = Math.cos(yaw), rz = -Math.sin(yaw);
-      let dx = fx * mz + rx * mx;
-      let dz = fz * mz + rz * mx;
-      const len = Math.hypot(dx, dz);
-      let alvoVX = 0, alvoVZ = 0;
-      if (len > 0) {
-        dx /= len; dz /= len;
-        alvoVX = dx * SPEED;
-        alvoVZ = dz * SPEED;
-      }
-
-      // aceleração suave
-      const acel = 1 - Math.exp(-12 * dt);
-      velX += (alvoVX - velX) * acel;
-      velZ += (alvoVZ - velZ) * acel;
-      player.position.x += velX * dt;
-      player.position.z += velZ * dt;
-
-      const vel = Math.hypot(velX, velZ);
-      if (vel > 0.5) {
-        const alvo = Math.atan2(-velX, -velZ);
-        let diff = alvo - player.rotation.y;
-        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-        player.rotation.y += diff * (1 - Math.exp(-14 * dt));
-      }
-
-      const dist = Math.hypot(player.position.x, player.position.z);
-      if (dist > ARENA_RADIUS - 0.5) {
-        const k = (ARENA_RADIUS - 0.5) / dist;
-        player.position.x *= k;
-        player.position.z *= k;
-      }
-
-      if (keys.Space && onGround) { vy = JUMP; onGround = false; }
-      vy -= GRAVITY * dt;
-      player.position.y += vy * dt;
-      if (player.position.y <= 0) { player.position.y = 0; vy = 0; onGround = true; }
-
-      // animações
-      if (boneco) {
-        if (atacando) {
-          tAtaque += dt;
-          if (tAtaque > 1.5) atacando = false;   // segurança
+        const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+        const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+        let dx = fx * mz + rx * mx;
+        let dz = fz * mz + rz * mx;
+        const len = Math.hypot(dx, dz);
+        let alvoVX = 0, alvoVZ = 0;
+        if (len > 0) {
+          dx /= len; dz /= len;
+          alvoVX = dx * SPEED;
+          alvoVZ = dz * SPEED;
         }
-        if (!atacando) {
-          if (!onGround) {
-            tAr += dt;
-            if (tAr < 0.35) tocar(ANIM_SALTO_INICIO, { loop: false, fade: 0.08 });
-            else tocar(ANIM_SALTO_AR);
-          } else {
-            tAr = 0;
-            if (vel > 5) tocar(ANIM_CORRER);
-            else if (vel > 0.5) tocar(ANIM_ANDAR);
-            else tocar(ANIM_PARADO);
+
+        // aceleração suave
+        const acel = 1 - Math.exp(-12 * dt);
+        velX += (alvoVX - velX) * acel;
+        velZ += (alvoVZ - velZ) * acel;
+        player.position.x += velX * dt;
+        player.position.z += velZ * dt;
+
+        const vel = Math.hypot(velX, velZ);
+        if (vel > 0.5) {
+          const alvo = Math.atan2(-velX, -velZ);
+          let diff = alvo - player.rotation.y;
+          diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+          player.rotation.y += diff * (1 - Math.exp(-14 * dt));
+        }
+
+        const dist = Math.hypot(player.position.x, player.position.z);
+        if (dist > ARENA_RADIUS - 0.5) {
+          const k = (ARENA_RADIUS - 0.5) / dist;
+          player.position.x *= k;
+          player.position.z *= k;
+        }
+
+        if (keys.Space && onGround) { vy = JUMP; onGround = false; }
+        vy -= GRAVITY * dt;
+        player.position.y += vy * dt;
+        if (player.position.y <= 0) { player.position.y = 0; vy = 0; onGround = true; }
+
+        // animações
+        if (boneco) {
+          if (atacando) {
+            tAtaque += dt;
+            if (tAtaque > 1.5) atacando = false;   // segurança
           }
+          if (!atacando) {
+            if (!onGround) {
+              tAr += dt;
+              if (tAr < 0.35) tocar(ANIM_SALTO_INICIO, { loop: false, fade: 0.08 });
+              else tocar(ANIM_SALTO_AR);
+            } else {
+              tAr = 0;
+              if (vel > 5) tocar(ANIM_CORRER);
+              else if (vel > 0.5) tocar(ANIM_ANDAR);
+              else tocar(ANIM_PARADO);
+            }
+          }
+          boneco.mixer.update(dt);
         }
-        boneco.mixer.update(dt);
+
+        // câmara em terceira pessoa
+        const target = player.position.clone();
+        target.y += 1.6;
+        camera.position.set(
+          target.x + Math.sin(yaw) * Math.cos(pitch) * CAM_DIST,
+          target.y + Math.sin(pitch) * CAM_DIST,
+          target.z + Math.cos(yaw) * Math.cos(pitch) * CAM_DIST
+        );
+        camera.lookAt(target);
+
+        renderer.render(scene, camera);
+      } catch (erro) {
+        // se um personagem der erro ao desenhar, retira-o em vez de bloquear o jogo
+        console.error("Erro no frame:", erro);
+        if (boneco) {
+          player.remove(boneco.grupo);
+          boneco = null;
+          mensagem = "Erro ao desenhar o personagem (ver consola, F12)";
+          atualizarEstado();
+        }
       }
-
-      // câmara em terceira pessoa
-      const target = player.position.clone();
-      target.y += 1.6;
-      camera.position.set(
-        target.x + Math.sin(yaw) * Math.cos(pitch) * CAM_DIST,
-        target.y + Math.sin(pitch) * CAM_DIST,
-        target.z + Math.cos(yaw) * Math.cos(pitch) * CAM_DIST
-      );
-      camera.lookAt(target);
-
-      renderer.render(scene, camera);
-      requestAnimationFrame(loop);
     }
     loop();
   </script>
