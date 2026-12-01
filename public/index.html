@@ -259,7 +259,11 @@
       { nome: "Ladino de capuz", ficheiro: "Rogue_Hooded.glb" },
     ];
 
-    const FICHEIROS_ANIMACOES = ["Rig_Medium_General.glb", "Rig_Medium_MovementBasic.glb"];
+    const FICHEIROS_ANIMACOES = [
+      "Rig_Medium_General.glb",
+      "Rig_Medium_MovementBasic.glb",
+      "Rig_Medium_CombatMelee.glb",
+    ];
 
     const ESCALA_MODELO = 0.85;     // tamanho do personagem
     const MODELO_ROT = Math.PI;     // se o personagem andar "de costas", põe 0
@@ -280,8 +284,26 @@
     const ANIM_CORRER = "Running_A";
     const ANIM_SALTO_INICIO = "Jump_Start";
     const ANIM_SALTO_AR = "Jump_Idle";
-    const ANIM_ATAQUE = "Throw";    // PROVISÓRIO: trocar pela animação de ataque com espada quando a tivermos
+    const ANIM_ATAQUE = "Throw";    // usada só se não existir nenhuma animação de combate
     const ATAQUE_VEL = 1.8;
+
+    // Animação de ataque de cada espada (usa a primeira que existir; senão usa a Throw)
+    const ATAQUES = {
+      katana:    { anims: ["Melee_1H_Attack_Slice_Diagonal"],   vel: 1.6 },
+      espada:    { anims: ["Melee_1H_Attack_Chop"],             vel: 1.4 },
+      sabre:     { anims: ["Melee_1H_Attack_Slice_Horizontal"], vel: 1.5 },
+      rapieira:  { anims: ["Melee_1H_Attack_Stab"],             vel: 1.8 },
+      claymore:  { anims: ["Melee_2H_Attack_Chop", "Melee_2H_Attack_Slice"], vel: 1.1 },
+      gladio:    { anims: ["Melee_1H_Attack_Stab"],             vel: 1.6 },
+      cimitarra: { anims: ["Melee_1H_Attack_Slice_Horizontal"], vel: 1.7 },
+      adaga:     { anims: ["Melee_1H_Attack_Stab", "Melee_1H_Attack_Slice_Diagonal"], vel: 2.2 },
+    };
+
+    function ataqueAtual() {
+      const a = ATAQUES[tipoAtual];
+      if (a) for (const n of a.anims) if (clips[n]) return { nome: n, vel: a.vel };
+      return { nome: ANIM_ATAQUE, vel: ATAQUE_VEL };
+    }
 
     const loader = new GLTFLoader();
     // carrega um ficheiro e, se falhar, diz QUAL ficheiro falhou
@@ -291,9 +313,12 @@
 
     const clips = {};
     const animacoesPronta = Promise.all(
-      FICHEIROS_ANIMACOES.map((f) => carregar(PASTA_ANIMACOES + f))
+      FICHEIROS_ANIMACOES.map((f) =>
+        carregar(PASTA_ANIMACOES + f).catch((e) => { console.warn("Animações não carregadas:", f, e); return null; })
+      )
     ).then((gltfs) => {
-      for (const g of gltfs) for (const c of g.animations) if (!clips[c.name]) clips[c.name] = c;
+      for (const g of gltfs) if (g) for (const c of g.animations) if (!clips[c.name]) clips[c.name] = c;
+      console.log("Animações disponíveis:", Object.keys(clips).join(", "));
     });
 
     const cacheGltf = {};
@@ -405,7 +430,7 @@
 
         const novo = { grupo, modelo, mixer, accao, slot, atual: null, espada: null, interior: null };
         mixer.addEventListener("finished", (e) => {
-          if (e.action === novo.accao(ANIM_ATAQUE)) atacando = false;
+          if (e.action === novo.atual) atacando = false;
         });
 
         if (boneco) {
@@ -502,7 +527,8 @@
       if (e.button === 0 && document.pointerLockElement === renderer.domElement && boneco && !atacando) {
         atacando = true;
         tAtaque = 0;
-        tocar(ANIM_ATAQUE, { loop: false, fade: 0.08, vel: ATAQUE_VEL });
+        const ataque = ataqueAtual();
+        tocar(ataque.nome, { loop: false, fade: 0.08, vel: ataque.vel });
       }
     });
 
@@ -574,7 +600,7 @@
         if (boneco) {
           if (atacando) {
             tAtaque += dt;
-            if (tAtaque > 1.5) atacando = false;   // segurança
+            if (tAtaque > 2.5) atacando = false;   // segurança
           }
           if (!atacando) {
             if (!onGround) {
