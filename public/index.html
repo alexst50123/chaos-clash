@@ -2,6 +2,7 @@
 <html lang="pt">
 <head>
   <meta charset="UTF-8">
+  <link rel="icon" href="data:,">
   <title>CHAOS CLASH</title>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #87ceeb; font-family: sans-serif; }
@@ -13,8 +14,10 @@
 </head>
 <body>
   <div id="info" class="painel">Clica para jogar · WASD mover · Espaço saltar · Clique atacar<br>
-    ← → personagem · Z X C V espada · 1-4 raridade<br>
-    B postura da espada · afinar: I K · J L · U O</div>
+    ← → personagem · 1-4 raridade<br>
+    Espadas: Z X C V · G H N M<br>
+    B postura da espada · afinar: I K · J L · U O<br>
+    T Y descer/subir a espada na mão</div>
   <div id="estado" class="painel">A carregar...</div>
 
   <script type="importmap">
@@ -86,10 +89,14 @@
     };
 
     const DESENHOS = {
-      katana:   "Katana",
-      espada:   "Espada longa",
-      sabre:    "Sabre",
-      rapieira: "Rapieira",
+      katana:    "Katana",
+      espada:    "Espada longa",
+      sabre:     "Sabre",
+      rapieira:  "Rapieira",
+      claymore:  "Claymore",
+      gladio:    "Gládio",
+      cimitarra: "Cimitarra",
+      adaga:     "Adaga",
     };
 
     function criarLaminaCurva(largo, ancho, curva, grosor, punta = 0.25, multPonta = 1.2) {
@@ -202,6 +209,37 @@
         lamina(0.9, 0.04, 0, 0.018, 0, 3, 0.22);
       }
 
+      if (tipo === "claymore") {
+        cabo(0.4, 0.036, 7);
+        add(new THREE.SphereGeometry(0.06, 10, 8), matOuro, 0, -0.23, 0);
+        add(new THREE.BoxGeometry(0.6, 0.055, 0.08), matOuro, 0, 0.225, 0);
+        add(new THREE.SphereGeometry(0.045, 8, 6), matOuro, 0.3, 0.225, 0);
+        add(new THREE.SphereGeometry(0.045, 8, 6), matOuro, -0.3, 0.225, 0);
+        lamina(1.1, 0.14, 0, 0.035, 0, 1.5, 0.25);
+        add(new THREE.BoxGeometry(0.035, 0.8, 0.04), matSulco, 0, 0.75, 0);
+      }
+
+      if (tipo === "gladio") {
+        cabo(0.24, 0.034, 4);
+        add(new THREE.SphereGeometry(0.05, 10, 8), matOuro, 0, -0.14, 0);
+        add(new THREE.BoxGeometry(0.2, 0.04, 0.06), matOuro, 0, 0.13, 0);
+        lamina(0.5, 0.1, 0, 0.026, 0, 1.0, 0.15);
+      }
+
+      if (tipo === "cimitarra") {
+        cabo(0.28, 0.034, 5);
+        add(new THREE.SphereGeometry(0.05, 10, 8), matOuro, 0, -0.16, 0);
+        add(new THREE.CylinderGeometry(0.075, 0.075, 0.014, 14), matOuro, 0, 0.147, 0);
+        lamina(0.75, 0.12, -0.35, 0.026, 0.3, 1.0, 0.154);
+      }
+
+      if (tipo === "adaga") {
+        cabo(0.2, 0.03, 4);
+        add(new THREE.SphereGeometry(0.045, 10, 8), matOuro, 0, -0.12, 0);
+        add(new THREE.BoxGeometry(0.16, 0.035, 0.05), matOuro, 0, 0.11, 0);
+        lamina(0.35, 0.07, 0, 0.02, 0, 1.3, 0.12);
+      }
+
       espada.traverse((o) => { if (o.isMesh && !o.userData.semSombra) o.castShadow = true; });
       return espada;
     }
@@ -226,6 +264,7 @@
     const ESCALA_MODELO = 0.85;     // tamanho do personagem
     const MODELO_ROT = Math.PI;     // se o personagem andar "de costas", põe 0
     const ESPADA_ESCALA = 1.3;      // tamanho da espada na mão
+    let deslocaEspada = 0;          // desloca a espada ao longo do próprio eixo (T / Y ajustam)
 
     // Posturas da espada na mão (rotação relativa ao osso da mão, calculada a partir da pose "parado")
     const POSTURAS = [
@@ -293,6 +332,7 @@
         (personagemAtual + 1) + "/" + PERSONAGENS.length + ")<br>" +
         "Espada: <b>" + DESENHOS[tipoAtual] + "</b> (" + RARIDADES[raridadeAtual].nome + ")<br>" +
         "Postura: <b>" + POSTURAS[posturaAtual].nome + "</b><br>" +
+        "Deslocamento: " + deslocaEspada.toFixed(2) + "<br>" +
         "Rotação: " + e.x.toFixed(2) + " · " + e.y.toFixed(2) + " · " + e.z.toFixed(2);
     }
 
@@ -304,7 +344,11 @@
     function montarEspada() {
       if (!boneco) return;
       if (boneco.espada && boneco.slot) boneco.slot.remove(boneco.espada);
-      boneco.espada = criarEspada(raridadeAtual, tipoAtual);
+      const interior = criarEspada(raridadeAtual, tipoAtual);
+      interior.position.y = deslocaEspada;          // desliza ao longo do eixo da espada
+      boneco.espada = new THREE.Group();
+      boneco.espada.add(interior);
+      boneco.interior = interior;
       boneco.espada.scale.setScalar(ESPADA_ESCALA);
       if (boneco.slot) {
         boneco.slot.add(boneco.espada);
@@ -359,7 +403,7 @@
         let slot = null;
         modelo.traverse((o) => { if (o.name.replace(/\./g, "") === "handslotr") slot = o; });
 
-        const novo = { grupo, modelo, mixer, accao, slot, atual: null, espada: null };
+        const novo = { grupo, modelo, mixer, accao, slot, atual: null, espada: null, interior: null };
         mixer.addEventListener("finished", (e) => {
           if (e.action === novo.accao(ANIM_ATAQUE)) atacando = false;
         });
@@ -417,7 +461,10 @@
       keys[e.code] = true;
       const raridades = { Digit1: "comum", Digit2: "rara", Digit3: "epica", Digit4: "lendaria" };
       if (raridades[e.code]) { raridadeAtual = raridades[e.code]; montarEspada(); }
-      const tipos = { KeyZ: "katana", KeyX: "espada", KeyC: "sabre", KeyV: "rapieira" };
+      const tipos = {
+        KeyZ: "katana", KeyX: "espada", KeyC: "sabre", KeyV: "rapieira",
+        KeyG: "claymore", KeyH: "gladio", KeyN: "cimitarra", KeyM: "adaga",
+      };
       if (tipos[e.code]) { tipoAtual = tipos[e.code]; montarEspada(); }
       if (e.code === "ArrowRight") mudarPersonagem(1);
       if (e.code === "ArrowLeft") mudarPersonagem(-1);
@@ -425,6 +472,11 @@
         posturaAtual = (posturaAtual + 1) % POSTURAS.length;
         espadaQuat.set(...POSTURAS[posturaAtual].q);
         aplicarAjusteEspada();
+        atualizarEstado();
+      }
+      if (e.code === "KeyT" || e.code === "KeyY") {
+        deslocaEspada += e.code === "KeyT" ? 0.02 : -0.02;
+        if (boneco && boneco.interior) boneco.interior.position.y = deslocaEspada;
         atualizarEstado();
       }
       if (e.code in AJUSTES) {
