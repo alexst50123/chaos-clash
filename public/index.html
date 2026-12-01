@@ -17,7 +17,8 @@
     ← → personagem · 1-4 raridade<br>
     Espadas: Z X C V · G H N M<br>
     B postura da espada · afinar: I K · J L · U O<br>
-    T Y descer/subir a espada na mão</div>
+    T Y descer/subir a espada na mão<br>
+    Mapa: floresta (oeste) · ruínas (centro) · plataformas (este)</div>
   <div id="estado" class="painel">A carregar...</div>
 
   <script type="importmap">
@@ -35,7 +36,7 @@
     // ---------- Cena ----------
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87ceeb);
-    scene.fog = new THREE.Fog(0x87ceeb, 50, 140);
+    scene.fog = new THREE.Fog(0x87ceeb, 70, 180);
 
     const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 500);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -49,32 +50,299 @@
     const sun = new THREE.DirectionalLight(0xffffff, 1.5);
     sun.position.set(20, 30, 10);
     sun.castShadow = true;
-    sun.shadow.camera.left = -40;
-    sun.shadow.camera.right = 40;
-    sun.shadow.camera.top = 40;
-    sun.shadow.camera.bottom = -40;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -55;
+    sun.shadow.camera.right = 55;
+    sun.shadow.camera.top = 55;
+    sun.shadow.camera.bottom = -55;
     scene.add(sun);
 
     const fill = new THREE.DirectionalLight(0xffffff, 0.7);
     fill.position.set(-20, 15, -10);
     scene.add(fill);
 
-    // ---------- Arena ----------
-    const ARENA_RADIUS = 30;
+    // =====================================================
+    //                         MAPA
+    // =====================================================
+    const ARENA_RADIUS = 44;
+    const STEP = 0.5;      // altura máxima que o boneco sobe sem saltar (degraus)
+    const RAIO_JOGADOR = 0.45;
+
+    // chão
+    const chaoLonge = new THREE.Mesh(
+      new THREE.CircleGeometry(300, 40),
+      new THREE.MeshStandardMaterial({ color: 0x5aa84f })
+    );
+    chaoLonge.rotation.x = -Math.PI / 2;
+    chaoLonge.position.y = -0.02;
+    chaoLonge.receiveShadow = true;
+    scene.add(chaoLonge);
+
     const ground = new THREE.Mesh(
-      new THREE.CylinderGeometry(ARENA_RADIUS, ARENA_RADIUS, 2, 48),
+      new THREE.CylinderGeometry(ARENA_RADIUS + 1, ARENA_RADIUS + 1, 2, 64),
       new THREE.MeshStandardMaterial({ color: 0x6bcf5f })
     );
     ground.position.y = -1;
     ground.receiveShadow = true;
     scene.add(ground);
 
+    // materiais
+    const matPedra    = new THREE.MeshStandardMaterial({ color: 0xbfb8a8, roughness: 0.9, flatShading: true });
+    const matPedraEsc = new THREE.MeshStandardMaterial({ color: 0x8f8a7d, roughness: 0.9, flatShading: true });
+    const matMadeira  = new THREE.MeshStandardMaterial({ color: 0x9a6b3d, roughness: 0.9 });
+    const matTronco   = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.9 });
+    const matFolha1   = new THREE.MeshStandardMaterial({ color: 0x2f8f3f, roughness: 0.9, flatShading: true });
+    const matFolha2   = new THREE.MeshStandardMaterial({ color: 0x3fa84a, roughness: 0.9, flatShading: true });
+    const matRocha    = new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.95, flatShading: true });
+    const matCaminho  = new THREE.MeshStandardMaterial({ color: 0xc9a66b, roughness: 1 });
+
+    // muro baixo à volta do mapa
+    const muro = new THREE.Mesh(
+      new THREE.CylinderGeometry(ARENA_RADIUS + 0.5, ARENA_RADIUS + 0.5, 1.2, 96, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0xbfb8a8, roughness: 0.9, side: THREE.DoubleSide })
+    );
+    muro.position.y = 0.6;
+    scene.add(muro);
+
     const edge = new THREE.Mesh(
-      new THREE.TorusGeometry(ARENA_RADIUS, 0.4, 12, 64),
+      new THREE.TorusGeometry(ARENA_RADIUS + 0.5, 0.3, 10, 96),
       new THREE.MeshStandardMaterial({ color: 0xffd23f })
     );
     edge.rotation.x = Math.PI / 2;
+    edge.position.y = 1.2;
     scene.add(edge);
+
+    // ---------- Colisões ----------
+    // caixa: { tipo:"caixa", x0,x1,z0,z1, top }   cilindro: { tipo:"cil", x,z,r, top }
+    const colisores = [];
+    const objetos = [];   // posições já ocupadas (para espalhar árvores e rochas sem sobrepor)
+
+    function adicionarCaixa(x, z, w, d, h, mat, base = 0) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h - base, d), mat);
+      m.position.set(x, base + (h - base) / 2, z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      scene.add(m);
+      colisores.push({ tipo: "caixa", x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, top: h });
+      objetos.push({ x, z });
+    }
+
+    function adicionarCilindro(x, z, r, h, mat, base = 0) {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.06, h - base, 14), mat);
+      m.position.set(x, base + (h - base) / 2, z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      scene.add(m);
+      colisores.push({ tipo: "cil", x, z, r, top: h });
+      objetos.push({ x, z });
+    }
+
+    function adicionarArvore(x, z, escala) {
+      const g = new THREE.Group();
+      const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 3, 8), matTronco);
+      tronco.position.y = 1.5;
+      const copa1 = new THREE.Mesh(new THREE.ConeGeometry(2.0, 3.2, 7), matFolha1);
+      copa1.position.y = 4.1;
+      const copa2 = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.6, 7), matFolha2);
+      copa2.position.y = 5.7;
+      g.add(tronco, copa1, copa2);
+      g.position.set(x, 0, z);
+      g.scale.setScalar(escala);
+      g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      scene.add(g);
+      colisores.push({ tipo: "cil", x, z, r: 0.5 * escala, top: 50 });   // top 50 = sólido, não se pode pisar
+      objetos.push({ x, z });
+    }
+
+    function adicionarRocha(x, z, r, rotY) {
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), matRocha);
+      m.scale.y = 0.8;
+      m.position.set(x, r * 0.55, z);
+      m.rotation.y = rotY;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      scene.add(m);
+      colisores.push({ tipo: "cil", x, z, r: r * 0.9, top: r * 1.2 });
+      objetos.push({ x, z });
+    }
+
+    // número aleatório com semente (o mapa fica sempre igual)
+    function rng(seed) {
+      let a = seed;
+      return () => {
+        a |= 0; a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // pontos de nascimento (o primeiro é usado já; os outros ficam para o multiplayer)
+    const PONTOS_NASCIMENTO = [
+      { x: 0, z: 26 },
+      { x: 0, z: -30 },
+      { x: -30, z: 0 },
+    ];
+    for (const p of PONTOS_NASCIMENTO) objetos.push(p);
+
+    // ---------- Caminho de terra ----------
+    {
+      const caminho = new THREE.Mesh(new THREE.BoxGeometry(3, 0.06, 36.4), matCaminho);
+      caminho.position.set(0, 0.03, 25.8);
+      caminho.receiveShadow = true;
+      scene.add(caminho);
+    }
+
+    // ---------- RUÍNAS (centro) ----------
+    {
+      const praca = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 0.1, 48), matPedraEsc);
+      praca.position.y = 0.05;
+      praca.receiveShadow = true;
+      scene.add(praca);
+
+      // altar elevado + escadas (a sul)
+      adicionarCaixa(0, 0, 8, 8, 1.6, matPedra);
+      adicionarCaixa(0, 4.6, 4, 1.2, 1.2, matPedra);
+      adicionarCaixa(0, 5.8, 4, 1.2, 0.8, matPedra);
+      adicionarCaixa(0, 7.0, 4, 1.2, 0.4, matPedra);
+
+      // 4 pilares em cima do altar
+      for (const sx of [-3.2, 3.2]) for (const sz of [-3.2, 3.2]) {
+        adicionarCilindro(sx, sz, 0.5, 5.6, matPedra, 1.6);
+      }
+
+      // anel de 8 pilares (alguns partidos: dá para saltar para cima)
+      const alturas = [5, 1.6, 5, 2.2, 5, 1.2, 5, 2.0];
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+        adicionarCilindro(Math.cos(a) * 9.5, Math.sin(a) * 9.5, 0.75, alturas[k], matPedra);
+      }
+
+      // muros caídos
+      adicionarCaixa(-14, -8, 1, 7, 2.8, matPedraEsc);
+      adicionarCaixa(14, -8, 1, 7, 2.2, matPedraEsc);
+      adicionarCaixa(-8, -15, 8, 1, 2.6, matPedraEsc);
+      adicionarCaixa(8, -15, 6, 1, 1.8, matPedraEsc);
+      adicionarCaixa(-14, 8, 1, 4, 1.4, matPedraEsc);
+      adicionarCaixa(14, 8, 1, 4, 3.0, matPedraEsc);
+
+      // caixotes
+      adicionarCaixa(-5, 11, 1.2, 1.2, 1.2, matMadeira);
+      adicionarCaixa(5, 12, 1.2, 1.2, 1.2, matMadeira);
+      adicionarCaixa(6, -10, 1.2, 1.2, 1.2, matMadeira);
+      adicionarCaixa(-6, -11, 1.2, 1.2, 1.2, matMadeira);
+    }
+
+    // ---------- PLATAFORMAS (este) ----------
+    {
+      adicionarCaixa(22, 8, 6, 6, 1.0, matPedraEsc);
+      adicionarCaixa(28, 8, 5, 5, 2.0, matPedraEsc);
+      adicionarCaixa(34, 8, 5, 5, 3.2, matPedraEsc);
+      adicionarCaixa(26, -8, 8, 4, 1.4, matPedraEsc);
+      adicionarCaixa(35, -8, 4, 4, 2.6, matPedraEsc);
+      adicionarCaixa(21, -1, 1, 6, 2.4, matPedra);
+      adicionarCaixa(30, 0, 1.2, 1.2, 1.2, matMadeira);
+      adicionarCaixa(24, 1, 1.2, 1.2, 1.2, matMadeira);
+      adicionarCaixa(32, 2, 1.2, 1.2, 1.2, matMadeira);
+    }
+
+    // ---------- Zonas livres para árvores e rochas ----------
+    function livre(x, z, folga = 3) {
+      if (Math.hypot(x, z) < 15) return false;          // ruínas
+      if (Math.hypot(x, z) > 41) return false;          // muro
+      if (x > 17 && Math.abs(z) < 16) return false;     // plataformas
+      if (Math.abs(x) < 3.5 && z > 0) return false;     // caminho
+      return !objetos.some((p) => Math.hypot(p.x - x, p.z - z) < folga);
+    }
+
+    // ---------- FLORESTA (oeste) ----------
+    {
+      const r = rng(7);
+      let colocadas = 0;
+      for (let t = 0; t < 800 && colocadas < 42; t++) {
+        const ang = r() * Math.PI * 2;
+        const rad = 16 + r() * 26;
+        const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
+        if (x > -16 || !livre(x, z, 3.2)) continue;
+        adicionarArvore(x, z, 0.8 + r() * 0.6);
+        colocadas++;
+      }
+      // algumas árvores soltas pelo resto do mapa
+      colocadas = 0;
+      for (let t = 0; t < 800 && colocadas < 12; t++) {
+        const ang = r() * Math.PI * 2;
+        const rad = 16 + r() * 26;
+        const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
+        if (!livre(x, z, 4)) continue;
+        adicionarArvore(x, z, 0.8 + r() * 0.5);
+        colocadas++;
+      }
+      // rochas
+      colocadas = 0;
+      for (let t = 0; t < 800 && colocadas < 16; t++) {
+        const ang = r() * Math.PI * 2;
+        const rad = 16 + r() * 26;
+        const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
+        if (!livre(x, z, 3)) continue;
+        adicionarRocha(x, z, 1.0 + r() * 0.8, r() * Math.PI);
+        colocadas++;
+      }
+    }
+
+    // ---------- Física do mapa ----------
+    // empurra o jogador para fora de tudo o que for mais alto do que ele consegue subir
+    function resolverColisoes(pos) {
+      for (let it = 0; it < 3; it++) {
+        for (const c of colisores) {
+          if (pos.y + STEP >= c.top) continue;   // está por cima, ou é um degrau
+          if (c.tipo === "caixa") {
+            const nx = Math.max(c.x0, Math.min(pos.x, c.x1));
+            const nz = Math.max(c.z0, Math.min(pos.z, c.z1));
+            const dx = pos.x - nx, dz = pos.z - nz;
+            const d2 = dx * dx + dz * dz;
+            if (d2 >= RAIO_JOGADOR * RAIO_JOGADOR) continue;
+            if (d2 > 1e-8) {
+              const d = Math.sqrt(d2);
+              pos.x = nx + (dx / d) * RAIO_JOGADOR;
+              pos.z = nz + (dz / d) * RAIO_JOGADOR;
+            } else {
+              // o centro está dentro da caixa: sai pelo lado mais perto
+              const esq = pos.x - c.x0, dir = c.x1 - pos.x, fre = pos.z - c.z0, tras = c.z1 - pos.z;
+              const m = Math.min(esq, dir, fre, tras);
+              if (m === esq) pos.x = c.x0 - RAIO_JOGADOR;
+              else if (m === dir) pos.x = c.x1 + RAIO_JOGADOR;
+              else if (m === fre) pos.z = c.z0 - RAIO_JOGADOR;
+              else pos.z = c.z1 + RAIO_JOGADOR;
+            }
+          } else {
+            const dx = pos.x - c.x, dz = pos.z - c.z;
+            const d = Math.hypot(dx, dz);
+            const min = c.r + RAIO_JOGADOR;
+            if (d >= min) continue;
+            if (d > 1e-6) {
+              pos.x = c.x + (dx / d) * min;
+              pos.z = c.z + (dz / d) * min;
+            } else {
+              pos.x = c.x + min;
+            }
+          }
+        }
+      }
+    }
+
+    // altura do chão por baixo do jogador (0 = relva)
+    function alturaSuporte(x, z, y) {
+      let h = 0;
+      const m = 0.2;   // margem para não cair logo ao chegar à borda
+      for (const c of colisores) {
+        if (c.top > y + STEP) continue;
+        let dentro;
+        if (c.tipo === "caixa") dentro = x > c.x0 - m && x < c.x1 + m && z > c.z0 - m && z < c.z1 + m;
+        else dentro = Math.hypot(x - c.x, z - c.z) < c.r + m;
+        if (dentro && c.top > h) h = c.top;
+      }
+      return h;
+    }
 
     // =====================================================
     //                      ESPADAS
@@ -259,7 +527,7 @@
       { nome: "Ladino de capuz", ficheiro: "Rogue_Hooded.glb" },
     ];
 
-    // >>> Se o ficheiro novo tiver outro nome, escreve aqui o nome exato <<<
+    // >>> Se o ficheiro de animações tiver outro nome, escreve aqui o nome exato <<<
     const FICHEIROS_ANIMACOES = [
       "Rig_Medium_General.glb",
       "Rig_Medium_MovementBasic.glb",
@@ -347,6 +615,7 @@
     //                       JOGADOR
     // =====================================================
     const player = new THREE.Group();
+    player.position.set(PONTOS_NASCIMENTO[0].x, 0, PONTOS_NASCIMENTO[0].z);
     scene.add(player);
 
     let boneco = null;
@@ -598,6 +867,7 @@
           player.rotation.y += diff * (1 - Math.exp(-14 * dt));
         }
 
+        // limite do mapa
         const dist = Math.hypot(player.position.x, player.position.z);
         if (dist > ARENA_RADIUS - 0.5) {
           const k = (ARENA_RADIUS - 0.5) / dist;
@@ -605,10 +875,26 @@
           player.position.z *= k;
         }
 
-        if (keys.Space && onGround) { vy = JUMP; onGround = false; }
+        // colisões com o cenário
+        resolverColisoes(player.position);
+        const suporte = alturaSuporte(player.position.x, player.position.z, player.position.y);
+
+        // saltar, descer degraus e gravidade
+        if (keys.Space && onGround) {
+          vy = JUMP;
+          onGround = false;
+        } else if (onGround && vy <= 0 && player.position.y > suporte && player.position.y - suporte <= STEP) {
+          player.position.y = suporte;   // desce degraus sem "cair"
+        }
         vy -= GRAVITY * dt;
         player.position.y += vy * dt;
-        if (player.position.y <= 0) { player.position.y = 0; vy = 0; onGround = true; }
+        if (player.position.y <= suporte && vy <= 0) {
+          player.position.y = suporte;
+          vy = 0;
+          onGround = true;
+        } else {
+          onGround = false;
+        }
 
         // animações
         if (boneco) {
