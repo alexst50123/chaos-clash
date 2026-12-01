@@ -259,6 +259,7 @@
       { nome: "Ladino de capuz", ficheiro: "Rogue_Hooded.glb" },
     ];
 
+    // >>> Se o ficheiro novo tiver outro nome, escreve aqui o nome exato <<<
     const FICHEIROS_ANIMACOES = [
       "Rig_Medium_General.glb",
       "Rig_Medium_MovementBasic.glb",
@@ -278,31 +279,43 @@
       { nome: "Horizontal",   q: [-0.1326, 0, 0, 0.9912] },
     ];
 
-    // Nomes das animações (as do pacote)
+    // Nomes das animações de movimento (as do pacote)
     const ANIM_PARADO = "Idle_A";
     const ANIM_ANDAR = "Walking_A";
     const ANIM_CORRER = "Running_A";
     const ANIM_SALTO_INICIO = "Jump_Start";
     const ANIM_SALTO_AR = "Jump_Idle";
-    const ANIM_ATAQUE = "Throw";    // usada só se não existir nenhuma animação de combate
-    const ATAQUE_VEL = 1.8;
+    const ANIM_ATAQUE_FALLBACK = "Throw";   // só se não existir nenhuma animação de ataque
+    const ATAQUE_VEL_FALLBACK = 1.8;
 
-    // Animação de ataque de cada espada (usa a primeira que existir; senão usa a Throw)
+    // Ataque de cada espada: tenta cada "prefer" por ordem (procura no nome da animação).
+    // Se nenhum bater certo, usa outro ataque qualquer que exista.
     const ATAQUES = {
-      katana:    { anims: ["Melee_1H_Attack_Slice_Diagonal"],   vel: 1.6 },
-      espada:    { anims: ["Melee_1H_Attack_Chop"],             vel: 1.4 },
-      sabre:     { anims: ["Melee_1H_Attack_Slice_Horizontal"], vel: 1.5 },
-      rapieira:  { anims: ["Melee_1H_Attack_Stab"],             vel: 1.8 },
-      claymore:  { anims: ["Melee_2H_Attack_Chop", "Melee_2H_Attack_Slice"], vel: 1.1 },
-      gladio:    { anims: ["Melee_1H_Attack_Stab"],             vel: 1.6 },
-      cimitarra: { anims: ["Melee_1H_Attack_Slice_Horizontal"], vel: 1.7 },
-      adaga:     { anims: ["Melee_1H_Attack_Stab", "Melee_1H_Attack_Slice_Diagonal"], vel: 2.2 },
+      katana:    { prefer: [/1H.*Slice.*Diag/i, /1H.*Slice/i, /Slice|Slash/i], vel: 1.6 },
+      espada:    { prefer: [/1H.*Chop/i, /Chop/i],                              vel: 1.4 },
+      sabre:     { prefer: [/1H.*Slice.*Horiz/i, /Horiz/i, /1H.*Slice/i],       vel: 1.5 },
+      rapieira:  { prefer: [/1H.*Stab/i, /Stab/i],                              vel: 1.8 },
+      claymore:  { prefer: [/2H.*Chop/i, /2H.*Slice/i, /2H.*Attack/i],          vel: 1.1 },
+      gladio:    { prefer: [/1H.*Stab/i, /Stab/i],                              vel: 1.6 },
+      cimitarra: { prefer: [/1H.*Slice.*Horiz/i, /Horiz/i, /Slice/i],           vel: 1.7 },
+      adaga:     { prefer: [/1H.*Stab/i, /Stab/i],                              vel: 2.2 },
     };
 
     function ataqueAtual() {
-      const a = ATAQUES[tipoAtual];
-      if (a) for (const n of a.anims) if (clips[n]) return { nome: n, vel: a.vel };
-      return { nome: ANIM_ATAQUE, vel: ATAQUE_VEL };
+      const cfg = ATAQUES[tipoAtual] || { prefer: [], vel: 1.5 };
+      const nomes = Object.keys(clips);
+      for (const re of cfg.prefer) {
+        const n = nomes.find((x) => re.test(x));
+        if (n) return { nome: n, vel: cfg.vel };
+      }
+      const ataques = nomes.filter((x) =>
+        /attack|slash|slice|chop|stab|melee/i.test(x) && !/idle|block|hit|death/i.test(x)
+      );
+      if (ataques.length) {
+        const i = Math.max(0, Object.keys(ATAQUES).indexOf(tipoAtual));
+        return { nome: ataques[i % ataques.length], vel: cfg.vel };
+      }
+      return { nome: ANIM_ATAQUE_FALLBACK, vel: ATAQUE_VEL_FALLBACK };
     }
 
     const loader = new GLTFLoader();
@@ -528,6 +541,7 @@
         atacando = true;
         tAtaque = 0;
         const ataque = ataqueAtual();
+        console.log("Ataque:", ataque.nome);
         tocar(ataque.nome, { loop: false, fade: 0.08, vel: ataque.vel });
       }
     });
