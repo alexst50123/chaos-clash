@@ -259,7 +259,11 @@
       { nome: "Ladino de capuz", ficheiro: "Rogue_Hooded.glb" },
     ];
 
-    const FICHEIROS_ANIMACOES = ["Rig_Medium_General.glb", "Rig_Medium_MovementBasic.glb"];
+    const FICHEIROS_ANIMACOES = [
+      "Rig_Medium_General.glb",
+      "Rig_Medium_MovementBasic.glb",
+      "Rig_Medium_CombatMelee.glb",
+    ];
 
     const ESCALA_MODELO = 0.85;     // tamanho do personagem
     const MODELO_ROT = Math.PI;     // se o personagem andar "de costas", põe 0
@@ -280,39 +284,25 @@
     const ANIM_CORRER = "Running_A";
     const ANIM_SALTO_INICIO = "Jump_Start";
     const ANIM_SALTO_AR = "Jump_Idle";
+    const ANIM_ATAQUE = "Throw";    // usada só se não existir nenhuma animação de combate
+    const ATAQUE_VEL = 1.8;
 
-    // =====================================================
-    //          GOLPES DE ESPADA (feitos por código)
-    // =====================================================
-    // Eixos no espaço do jogador: X = direita, Y = cima, Z = trás (a frente é -Z)
-    const MOVIMENTOS = {
-      diagonal: { eixo: new THREE.Vector3(0.5, 0.7, 0.5).normalize(), ang: 1.6,  lunge: 0.15, giro: 0.5  },
-      cima:     { eixo: new THREE.Vector3(1, 0, 0),                   ang: -1.6, lunge: 0.2,  giro: 0.15 },
-      lado:     { eixo: new THREE.Vector3(0, 1, 0),                   ang: 1.8,  lunge: 0.1,  giro: 0.6  },
-      estocada: { eixo: new THREE.Vector3(1, 0, 0),                   ang: -0.5, lunge: 0.5,  giro: 0.15 },
-    };
-
-    // Qual golpe e quanto dura (em segundos) cada espada
+    // Animação de ataque de cada espada (usa a primeira que existir; senão usa a Throw)
     const ATAQUES = {
-      katana:    { tipo: "diagonal", dur: 0.55 },
-      espada:    { tipo: "cima",     dur: 0.7  },
-      sabre:     { tipo: "lado",     dur: 0.5  },
-      rapieira:  { tipo: "estocada", dur: 0.4  },
-      claymore:  { tipo: "cima",     dur: 0.95 },
-      gladio:    { tipo: "estocada", dur: 0.45 },
-      cimitarra: { tipo: "lado",     dur: 0.45 },
-      adaga:     { tipo: "diagonal", dur: 0.3  },
+      katana:    { anims: ["Melee_1H_Attack_Slice_Diagonal"],   vel: 1.6 },
+      espada:    { anims: ["Melee_1H_Attack_Chop"],             vel: 1.4 },
+      sabre:     { anims: ["Melee_1H_Attack_Slice_Horizontal"], vel: 1.5 },
+      rapieira:  { anims: ["Melee_1H_Attack_Stab"],             vel: 1.8 },
+      claymore:  { anims: ["Melee_2H_Attack_Chop", "Melee_2H_Attack_Slice"], vel: 1.1 },
+      gladio:    { anims: ["Melee_1H_Attack_Stab"],             vel: 1.6 },
+      cimitarra: { anims: ["Melee_1H_Attack_Slice_Horizontal"], vel: 1.7 },
+      adaga:     { anims: ["Melee_1H_Attack_Stab", "Melee_1H_Attack_Slice_Diagonal"], vel: 2.2 },
     };
 
-    const FORCA_BRACO = 0.7;   // quanto o braço acompanha o golpe
-    const FORCA_PULSO = 0.6;   // quanto a espada roda a mais no pulso
-
-    const suave = (x) => x * x * (3 - 2 * x);
-    // -1 (preparar) -> +1.2 (golpe) -> 0 (voltar)
-    function curvaGolpe(u) {
-      if (u < 0.3) return -suave(u / 0.3);
-      if (u < 0.55) return -1 + 2.2 * suave((u - 0.3) / 0.25);
-      return 1.2 * (1 - suave(Math.min(1, (u - 0.55) / 0.45)));
+    function ataqueAtual() {
+      const a = ATAQUES[tipoAtual];
+      if (a) for (const n of a.anims) if (clips[n]) return { nome: n, vel: a.vel };
+      return { nome: ANIM_ATAQUE, vel: ATAQUE_VEL };
     }
 
     const loader = new GLTFLoader();
@@ -328,6 +318,7 @@
       )
     ).then((gltfs) => {
       for (const g of gltfs) if (g) for (const c of g.animations) if (!clips[c.name]) clips[c.name] = c;
+      console.log("Animações disponíveis:", Object.keys(clips).join(", "));
     });
 
     const cacheGltf = {};
@@ -435,15 +426,12 @@
 
         // os nomes dos ossos perdem os pontos ao carregar ("handslot.r" -> "handslotr")
         let slot = null;
-        let braco = null;
-        modelo.traverse((o) => {
-          const n = o.name.replace(/\./g, "");
-          if (n === "handslotr") slot = o;
-          if (!braco && /^upperarm.*r$/i.test(n) && o.isBone) braco = o;
-        });
-        if (!braco) console.warn("Não encontrei o osso do braço direito (upperarm.r): o golpe só mexe a espada e o corpo");
+        modelo.traverse((o) => { if (o.name.replace(/\./g, "") === "handslotr") slot = o; });
 
-        const novo = { grupo, modelo, mixer, accao, slot, braco, atual: null, espada: null, interior: null };
+        const novo = { grupo, modelo, mixer, accao, slot, atual: null, espada: null, interior: null };
+        mixer.addEventListener("finished", (e) => {
+          if (e.action === novo.atual) atacando = false;
+        });
 
         if (boneco) {
           boneco.mixer.stopAllAction();
@@ -482,62 +470,6 @@
       nova.fadeIn(fade).play();
       if (boneco.atual) boneco.atual.fadeOut(fade);
       boneco.atual = nova;
-    }
-
-    // Aplica o golpe de espada por cima da animação (depois do mixer.update)
-    const _Qp = new THREE.Quaternion();
-    const _Qs = new THREE.Quaternion();
-    const _Qsi = new THREE.Quaternion();
-    const _Sw = new THREE.Quaternion();
-    const _tmp = new THREE.Quaternion();
-    const _eixoW = new THREE.Vector3();
-
-    function reporGolpe() {
-      if (!boneco) return;
-      boneco.grupo.position.set(0, 0, 0);
-      boneco.grupo.rotation.y = MODELO_ROT;
-      aplicarAjusteEspada();
-    }
-
-    function aplicarGolpe() {
-      const info = ATAQUES[tipoAtual] || ATAQUES.katana;
-      const mov = MOVIMENTOS[info.tipo];
-      const u = tAtaque / info.dur;
-      if (u >= 1) {
-        atacando = false;
-        reporGolpe();
-        return;
-      }
-      const a = curvaGolpe(u);
-
-      // eixo do golpe no espaço do mundo
-      player.getWorldQuaternion(_Qp);
-      _eixoW.copy(mov.eixo).applyQuaternion(_Qp);
-
-      // corpo: avança e roda um pouco
-      boneco.grupo.position.set(0, 0, -a * mov.lunge);
-      boneco.grupo.rotation.y = MODELO_ROT + a * mov.giro;
-      boneco.grupo.updateMatrixWorld(true);
-
-      // braço direito
-      const b = boneco.braco;
-      if (b && b.parent) {
-        b.parent.getWorldQuaternion(_Qs);
-        _Qsi.copy(_Qs).invert();
-        _Sw.setFromAxisAngle(_eixoW, a * mov.ang * FORCA_BRACO);
-        _tmp.copy(_Qs).premultiply(_Sw).premultiply(_Qsi);
-        b.quaternion.premultiply(_tmp);
-        boneco.modelo.updateMatrixWorld(true);
-      }
-
-      // espada (pulso)
-      if (boneco.espada && boneco.slot) {
-        boneco.slot.getWorldQuaternion(_Qs);
-        _Qsi.copy(_Qs).invert();
-        _Sw.setFromAxisAngle(_eixoW, a * mov.ang * FORCA_PULSO);
-        _tmp.copy(_Qs).premultiply(_Sw).premultiply(_Qsi);
-        boneco.espada.quaternion.copy(espadaQuat).premultiply(_tmp);
-      }
     }
 
     // ---------- Controlos ----------
@@ -595,6 +527,8 @@
       if (e.button === 0 && document.pointerLockElement === renderer.domElement && boneco && !atacando) {
         atacando = true;
         tAtaque = 0;
+        const ataque = ataqueAtual();
+        tocar(ataque.nome, { loop: false, fade: 0.08, vel: ataque.vel });
       }
     });
 
@@ -662,24 +596,25 @@
         player.position.y += vy * dt;
         if (player.position.y <= 0) { player.position.y = 0; vy = 0; onGround = true; }
 
-        // animações (as pernas continuam a mexer-se enquanto atacas)
+        // animações
         if (boneco) {
-          if (!onGround) {
-            tAr += dt;
-            if (tAr < 0.35) tocar(ANIM_SALTO_INICIO, { loop: false, fade: 0.08 });
-            else tocar(ANIM_SALTO_AR);
-          } else {
-            tAr = 0;
-            if (vel > 5) tocar(ANIM_CORRER);
-            else if (vel > 0.5) tocar(ANIM_ANDAR);
-            else tocar(ANIM_PARADO);
-          }
-          boneco.mixer.update(dt);
-
           if (atacando) {
             tAtaque += dt;
-            aplicarGolpe();
+            if (tAtaque > 2.5) atacando = false;   // segurança
           }
+          if (!atacando) {
+            if (!onGround) {
+              tAr += dt;
+              if (tAr < 0.35) tocar(ANIM_SALTO_INICIO, { loop: false, fade: 0.08 });
+              else tocar(ANIM_SALTO_AR);
+            } else {
+              tAr = 0;
+              if (vel > 5) tocar(ANIM_CORRER);
+              else if (vel > 0.5) tocar(ANIM_ANDAR);
+              else tocar(ANIM_PARADO);
+            }
+          }
+          boneco.mixer.update(dt);
         }
 
         // câmara em terceira pessoa
