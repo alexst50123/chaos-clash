@@ -33,6 +33,7 @@
     import * as THREE from "three";
     import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
     import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
+    import { buildArena } from "./arena.js";
 
     // ---------- Cena ----------
     const scene = new THREE.Scene();
@@ -45,6 +46,7 @@
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     document.body.appendChild(renderer.domElement);
+    const arena = await buildArena({ scene, renderer, camera });
 
     // ---------- Luzes ----------
     scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa66, 1.0));
