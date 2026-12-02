@@ -4,8 +4,8 @@
 // USO:
 //   import { buildArena } from './arena.js';
 //   const arena = await buildArena({ scene, renderer, camera });
-// no loop de animação:
-arena.update(delta);
+//   // no loop de animação:  arena.update(delta);
+//
 // O mapa é igual para todos os jogadores (usa números aleatórios com semente fixa).
 
 import * as THREE from 'three';
