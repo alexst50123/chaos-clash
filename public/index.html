@@ -47,11 +47,18 @@
     renderer.shadowMap.enabled = true;
     document.body.appendChild(renderer.domElement);
     let arena = null;
-    import("./arena.js")
-    .then((m) => m.buildArena({ scene, renderer, camera }))
-    .then((a) => { arena = a; })
-    .catch((e) => console.error("Arena falhou:", e));
-
+const aviso = document.createElement("div");
+aviso.style.cssText = "position:fixed;bottom:50px;left:10px;z-index:99;background:#222;color:#fff;padding:6px 10px;border-radius:6px;font:14px sans-serif";
+aviso.textContent = "Arena: a carregar...";
+document.body.appendChild(aviso);
+import("./arena.js")
+  .then((m) => m.buildArena({ scene, renderer, camera }))
+  .then((a) => { arena = a; aviso.remove(); })
+  .catch((e) => {
+    console.error("Arena falhou:", e);
+    aviso.style.background = "#c00";
+    aviso.textContent = "Arena falhou: " + (e && e.message ? e.message : e);
+  });
     // ---------- Luzes ----------
     scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa66, 1.0));
     const sun = new THREE.DirectionalLight(0xffffff, 1.5);
