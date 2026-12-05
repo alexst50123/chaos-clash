@@ -1,13 +1,13 @@
-// arena.js — MUNDO do CHAOS CLASH (peças KayKit: Dungeon, Forest Nature, Medieval Hexagon)
-//
-// Zonas (mesmas posições do mapa antigo, para o "Local:" continuar a funcionar):
-//   Ruínas (centro) · Plataformas (este) · Floresta (oeste) · Aldeia (sul) · Castelo (norte)
-//   Lago (nordeste) · Montanha (sudeste) · Pântano (extremo oeste) · Masmorra (noroeste)
+// arena.js — ILHA do CHAOS CLASH (raio 300): terreno com relevo, rios, estradas e zonas espalhadas
+// Peças KayKit: Dungeon, Forest Nature e Medieval Hexagon.
 //
 // O index.html chama:  buildArena({ scene, renderer, camera, sun })
-// e recebe:  { colisores, zonasAgua }
+// e recebe:  { colisores, zonasAgua, alturaTerreno }
+//   - alturaTerreno(x, z) diz a altura do chão (para andar nas colinas e nas margens do rio)
+//   - as colisões dos objetos são calculadas a partir do tamanho real de cada peça
 //
-// As colisões são calculadas a partir do tamanho real de cada peça (caixa invisível à volta).
+// Zonas: Ruínas (centro) · Plataformas · Aldeia · Acampamento · Castelo · Masmorra · Mina
+//        Lago · Pântano · Montanha   (Porto e Cemitério ficam reservados para depois)
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -17,19 +17,122 @@ const BASE = '/models'; // se os teus personagens usam outro caminho, muda aqui
 const DUN = `${BASE}/dungeon/`;
 const FOR = `${BASE}/forest/`;
 const HEXN = `${BASE}/hexagon/decoration/nature/`;
-const HEXB = `${BASE}/hexagon/buildings/blue/`; // casas, torres, castelo (copia esta pasta do pacote Hexagon)
+const HEXP = `${BASE}/hexagon/decoration/props/`; // tendas, alvos, barris... (copia esta pasta)
+const HEXED = `${BASE}/hexagon/buildings/`; // blue (já tens) + red, green, yellow (copia estas pastas)
 
-const SEED = 2024; // muda para gerar outra floresta / outro labirinto
-const RAIO = 100; // raio do mapa (igual ao ARENA_RADIUS do index.html)
-
-// Se as portas das casas ficarem viradas para fora, põe Math.PI (ou 0 se estiverem certas)
-const FRENTE_HEX = 0;
+const FRENTE_HEX = 0; // se as portas das casas ficarem viradas para fora, põe Math.PI
+const RAIO_JOGO = 285; // limite onde o jogador pode andar (o index.html usa o mesmo valor)
+const DIST_VISTA = 290; // a que distância da câmara se desenham árvores, rochas e erva
+const CHUNK = 80; // tamanho dos blocos de vegetação (para só desenhar o que está perto)
 
 // ===================== DADOS PARTILHADOS =====================
-const colisores = []; // { tipo:"caixa", x0,x1,z0,z1, top }  ou  { tipo:"cil", x,z,r, top }
-const zonasAgua = []; // { x, z, r, f }  (f = fator de velocidade)
+const colisores = []; // { tipo:"caixa", x0,x1,z0,z1, top }  ou  { tipo:"cil", x,z,r, top }  (top = altura absoluta)
+const zonasAgua = []; // a água agora vem do próprio terreno; fica vazio
 
-// ===================== UTILITÁRIOS =====================
+// <TERRENO>
+// ===================== TERRENO (matemática pura: serve para desenhar e para andar) =====================
+const SEED = 2024;
+const sm = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+const mix = (a, b, t) => a + (b - a) * t;
+const angDif = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+function hash2(ix, iz) {
+  let h = Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263) ^ Math.imul(SEED, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967295;
+}
+function vnoise(x, z) {
+  const ix = Math.floor(x), iz = Math.floor(z);
+  const fx = x - ix, fz = z - iz;
+  const u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
+  const a = hash2(ix, iz), b = hash2(ix + 1, iz), c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, z) {
+  return vnoise(x * 0.012, z * 0.012) * 0.55 + vnoise(x * 0.031 + 7.1, z * 0.031 + 3.3) * 0.3 + vnoise(x * 0.075 + 1.7, z * 0.075 + 9.2) * 0.15;
+}
+function distSeg(px, pz, x1, z1, x2, z2) {
+  const dx = x2 - x1, dz = z2 - z1;
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (pz - z1) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(px - (x1 + t * dx), pz - (z1 + t * dz));
+}
+
+const NIVEL_MAR = 0; // a água fica a esta altura; o que está abaixo é rio, lago ou mar
+const Rrio = (th) => 95 + 7 * Math.sin(3 * th + 1) + 4 * Math.sin(5 * th + 2); // rio que dá a volta ao prado central
+
+const LAGO = { x: 150, z: -115, r: 24 };
+const PANTANO = { x: -140, z: 110, r: 34 };
+const MONTANHA = { x: 130, z: 120, s: 34, A: 24 };
+
+// zonas planas (r = zona plana, mix = transição); h calcula-se abaixo
+const ZONAS = {
+  ruinas: { nome: 'Ruínas', x: 0, z: 0, r: 24, mix: 16 },
+  plataformas: { nome: 'Plataformas', x: 58, z: 0, r: 20, mix: 12 },
+  aldeia: { nome: 'Aldeia', x: 0, z: 52, r: 26, mix: 14 },
+  acampamento: { nome: 'Acampamento', x: -62, z: -10, r: 16, mix: 12 },
+  castelo: { nome: 'Castelo', x: 0, z: -168, r: 34, mix: 16 },
+  masmorra: { nome: 'Masmorra', x: -178, z: -58, r: 20, mix: 12 },
+  mina: { nome: 'Mina', x: -110, z: -160, r: 20, mix: 14 },
+};
+const ZKEYS = Object.keys(ZONAS);
+
+function pontoRio(th, r) {
+  return [Math.cos(th) * r, Math.sin(th) * r];
+}
+const TH_LAGO = Math.atan2(LAGO.z, LAGO.x);
+const CANAIS = [
+  { a: pontoRio(TH_LAGO, Rrio(TH_LAGO)), b: [LAGO.x, LAGO.z], w0: 2.5, w1: 8 }, // rio -> lago
+  { a: [LAGO.x, LAGO.z], b: pontoRio(TH_LAGO, 300), w0: 3, w1: 9 }, // lago -> mar
+];
+
+// terreno natural (colinas, planalto, montanha, pântano), sem rios nem zonas planas
+function terrenoNatural(x, z) {
+  const r = Math.hypot(x, z), th = Math.atan2(z, x);
+  const dRing = Math.abs(r - Rrio(th));
+  const bay = Math.exp(-Math.pow(angDif(th, Math.PI / 2) / 0.3, 2)); // baía a sul (porto)
+  const amp = 1.2 + 9 * sm(110, 230, r);
+  let h = 1.3 + (fbm(x, z) - 0.5) * 2 * amp * sm(6, 26, dRing);
+  h = Math.max(h, 0.9);
+  h += 5.5 * sm(220, 234, r) * (1 - 0.9 * bay); // planalto exterior (penhasco)
+  const dm = Math.hypot(x - MONTANHA.x, z - MONTANHA.z);
+  h += MONTANHA.A * Math.exp(-(dm * dm) / (2 * MONTANHA.s * MONTANHA.s));
+  const dp = Math.hypot(x - PANTANO.x, z - PANTANO.z);
+  const w = 1 - sm(PANTANO.r * 0.6, PANTANO.r, dp);
+  if (w > 0) h = mix(h, 0.3 + (vnoise(x * 0.2 + 3, z * 0.2 + 5) - 0.55) * 1.6, w);
+  return h;
+}
+for (const k of ZKEYS) ZONAS[k].h = terrenoNatural(ZONAS[k].x, ZONAS[k].z);
+
+function alturaTerreno(x, z) {
+  let h = terrenoNatural(x, z);
+  for (const k of ZKEYS) {
+    const q = ZONAS[k];
+    const w = 1 - sm(q.r, q.r + q.mix, Math.hypot(x - q.x, z - q.z));
+    if (w > 0) h += (q.h - h) * w;
+  }
+  const r = Math.hypot(x, z), th = Math.atan2(z, x);
+  // rio em anel
+  let carve = 1 - sm(3.5, 11, Math.abs(r - Rrio(th)));
+  // canais
+  for (const c of CANAIS) carve = Math.max(carve, 1 - sm(c.w0, c.w1, distSeg(x, z, c.a[0], c.a[1], c.b[0], c.b[1])));
+  if (carve > 0) h = mix(h, -0.9, carve);
+  // lago com ilha
+  const dl = Math.hypot(x - LAGO.x, z - LAGO.z);
+  const cl = 1 - sm(LAGO.r * 0.6, LAGO.r * 1.2, dl);
+  if (cl > 0) h = mix(h, -1.1, cl);
+  if (dl < 7) h = mix(h, 0.8, 1 - sm(3, 7, dl));
+  // costa
+  const bay = Math.exp(-Math.pow(angDif(th, Math.PI / 2) / 0.3, 2));
+  const coast = sm(268 - 14 * bay, 268 - 14 * bay + 14 + 46 * bay, r);
+  return mix(h, -9, coast);
+}
+// </TERRENO>
+// <PLANO>
+// ===================== ESTRADAS, ZONAS LIVRES E VEGETAÇÃO (cálculo puro) =====================
 function rng(seed) {
   let a = seed >>> 0;
   return () => {
@@ -40,6 +143,168 @@ function rng(seed) {
   };
 }
 
+// pontos por onde passa cada estrada (curvas suaves). Os troços retos junto ao rio alinham com as pontes.
+const CAMINHOS = [
+  { w: 3.4, pts: [[0, 14], [0, 43]] }, // praça central -> aldeia
+  { w: 3.4, pts: [[0, -14], [0, -60], [0, -85], [0, -115], [3, -135], [0, -150]] }, // -> castelo (norte)
+  { w: 3.4, pts: [[0, 61], [0, 78], [0, 102], [0, 150], [-3, 200], [0, 250]] }, // aldeia -> porto (sul)
+  { w: 3.4, pts: [[14, 0], [45, 0], [58, 0], [90, 0], [120, 0], [132, -35], [140, -80], [134, -99]] }, // -> plataformas -> lago
+  { w: 3.4, pts: [[-14, 0], [-48, -6], [-72, 0], [-100, 0], [-140, -28], [-170, -38], [-176, -42]] }, // -> acampamento -> masmorra
+  { w: 3.4, pts: [[10, 10], [50, 60], [90, 90], [118, 108], [130, 118]] }, // -> montanha
+  { w: 3.4, pts: [[-10, 10], [-50, 60], [-95, 85], [-118, 102]] }, // -> pântano
+  { w: 3.4, pts: [[-10, -10], [-50, -60], [-88, -100], [-106, -140]] }, // -> mina
+];
+
+function catmull(pts, passo = 2) {
+  const out = [];
+  const n = pts.length;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = pts[Math.max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(i + 2, n - 1)];
+    const len = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+    const passos = Math.max(1, Math.ceil(len / passo));
+    for (let s = 0; s < passos; s++) {
+      const t = s / passos, t2 = t * t, t3 = t2 * t;
+      const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  out.push(pts[n - 1].slice());
+  return out;
+}
+const ESTRADAS = CAMINHOS.map((c) => ({ w: c.w, amostras: catmull(c.pts) }));
+const AMOSTRAS = ESTRADAS.flatMap((e) => e.amostras);
+
+function pertoDeEstrada(x, z, lim) {
+  const l2 = lim * lim;
+  for (let i = 0; i < AMOSTRAS.length; i++) {
+    const dx = AMOSTRAS[i][0] - x, dz = AMOSTRAS[i][1] - z;
+    if (dx * dx + dz * dz < l2) return true;
+  }
+  return false;
+}
+
+// sítio onde se pode pôr vegetação solta (fora das zonas, estradas, lago, pântano e pico)
+function livre(x, z, m = 0) {
+  for (const k of ZKEYS) {
+    const q = ZONAS[k];
+    if (Math.hypot(x - q.x, z - q.z) < q.r + q.mix * 0.4 + m) return false;
+  }
+  if (Math.hypot(x - LAGO.x, z - LAGO.z) < LAGO.r + 6 + m) return false;
+  if (Math.hypot(x - PANTANO.x, z - PANTANO.z) < PANTANO.r * 0.95) return false;
+  if (Math.hypot(x - MONTANHA.x, z - MONTANHA.z) < 12) return false;
+  return !pertoDeEstrada(x, z, 3.2 + m);
+}
+
+function densidade(x, z) {
+  const r = Math.hypot(x, z);
+  if (r > 268) return 0;
+  if (r < 82) return 0.1; // prado central: árvores soltas
+  if (r < 118) return 0.35; // margens do rio
+  return 0.35 + 0.65 * Math.min(1, Math.max(0, (fbm(x * 1.3 + 50, z * 1.3 - 20) - 0.35) * 3)); // floresta com clareiras
+}
+
+const ARVORES = ['Tree_1_A', 'Tree_1_C', 'Tree_2_A', 'Tree_2_C', 'Tree_2_E', 'Tree_3_A', 'Tree_3_C', 'Tree_4_A', 'Tree_4_C'];
+const MORTAS = ['Tree_Bare_1_A', 'Tree_Bare_1_B', 'Tree_Bare_2_A', 'Tree_Bare_2_B'];
+const ROCHAS = ['Rock_1_A', 'Rock_1_G', 'Rock_2_B', 'Rock_2_E', 'Rock_3_B', 'Rock_3_H', 'Rock_3_L'];
+const ARBUSTOS = ['Bush_1_A', 'Bush_2_A', 'Bush_3_A', 'Bush_4_B', 'Bush_4_E'];
+const ERVA = ['Grass_1_A', 'Grass_1_C', 'Grass_2_A', 'Grass_2_C'];
+const TODOS_FLORESTA = [...ARVORES, ...MORTAS, ...ROCHAS, ...ARBUSTOS, ...ERVA];
+
+// tam(nome) -> {x,y,z} do modelo; topo(nome) -> altura máxima do modelo
+function gerarPlano(tam, topo) {
+  const r = rng(SEED + 8);
+  const plano = {};
+  const cols = [];
+  const pick = (a) => a[Math.floor(r() * a.length)];
+  const add = (n, x, y, z, s) => {
+    (plano[n] ||= []).push({ x, y, z, s, ry: r() * Math.PI * 2 });
+  };
+  const emDisco = (rMax) => {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * rMax;
+    return [Math.cos(a) * d, Math.sin(a) * d];
+  };
+  const arvore = (nome, x, z, altMin, altMax, h) => {
+    const alt = altMin + r() * (altMax - altMin);
+    add(nome, x, h - 0.1, z, alt / (tam(nome).y || 1));
+    cols.push({ tipo: 'cil', x, z, r: Math.max(0.35, 0.045 * alt), top: h + 60 });
+  };
+  const rocha = (nome, x, z, wMin, wMax, h) => {
+    const w = wMin + r() * (wMax - wMin);
+    const t = tam(nome);
+    const s = w / (Math.max(t.x, t.z) || 1);
+    add(nome, x, h, z, s);
+    cols.push({ tipo: 'cil', x, z, r: w * 0.4, top: h + topo(nome) * s });
+  };
+
+  // árvores
+  for (let t = 0, n = 0; t < 40000 && n < 3600; t++) {
+    const [x, z] = emDisco(266);
+    if (r() > densidade(x, z)) continue;
+    const h = alturaTerreno(x, z);
+    if (h < 0.6 || !livre(x, z, 1)) continue;
+    arvore(pick(ARVORES), x, z, 7, 12, h);
+    n++;
+  }
+  // rochas
+  for (let t = 0, n = 0; t < 8000 && n < 420; t++) {
+    const [x, z] = emDisco(262);
+    const h = alturaTerreno(x, z);
+    if (h < -0.2 || !livre(x, z, 0.5)) continue;
+    rocha(pick(ROCHAS), x, z, 1.8, 5, h);
+    n++;
+  }
+  // arbustos
+  for (let t = 0, n = 0; t < 12000 && n < 900; t++) {
+    const [x, z] = emDisco(262);
+    const h = alturaTerreno(x, z);
+    if (h < 0.5 || !livre(x, z, 0.5)) continue;
+    const nome = pick(ARBUSTOS);
+    const w = 1.4 + r() * 1.2;
+    add(nome, x, h - 0.05, z, w / (Math.max(tam(nome).x, tam(nome).z) || 1));
+    n++;
+  }
+  // erva
+  for (let t = 0, n = 0; t < 30000 && n < 3500; t++) {
+    const [x, z] = emDisco(240);
+    const h = alturaTerreno(x, z);
+    if (h < 0.5 || !livre(x, z, -1.2)) continue;
+    const nome = pick(ERVA);
+    add(nome, x, h - 0.05, z, (1 + r() * 0.7) / (tam(nome).y || 1));
+    n++;
+  }
+  // rochas na montanha
+  for (let t = 0, n = 0; t < 2000 && n < 45; t++) {
+    const a = r() * Math.PI * 2, d = 10 + r() * 32;
+    const x = MONTANHA.x + Math.cos(a) * d, z = MONTANHA.z + Math.sin(a) * d;
+    if (pertoDeEstrada(x, z, 3)) continue;
+    rocha(pick(ROCHAS), x, z, 2, 5, alturaTerreno(x, z));
+    n++;
+  }
+  // árvores mortas e ervas no pântano
+  for (let t = 0, n = 0; t < 3000 && n < 34; t++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * PANTANO.r * 0.95;
+    const x = PANTANO.x + Math.cos(a) * d, z = PANTANO.z + Math.sin(a) * d;
+    const h = alturaTerreno(x, z);
+    if (h < -0.3 || pertoDeEstrada(x, z, 3)) continue;
+    arvore(pick(MORTAS), x, z, 5, 8, h);
+    n++;
+  }
+  for (let t = 0, n = 0; t < 3000 && n < 160; t++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * PANTANO.r;
+    const x = PANTANO.x + Math.cos(a) * d, z = PANTANO.z + Math.sin(a) * d;
+    const h = alturaTerreno(x, z);
+    if (h < 0.1 || pertoDeEstrada(x, z, 2.5)) continue;
+    const nome = pick(ERVA);
+    add(nome, x, h - 0.05, z, (0.9 + r() * 0.6) / (tam(nome).y || 1));
+    n++;
+  }
+  // árvore na ilha do lago
+  arvore(pick(ARVORES), LAGO.x + 1, LAGO.z + 0.5, 6, 8, alturaTerreno(LAGO.x + 1, LAGO.z + 0.5));
+  return { plano, cols };
+}
+// </PLANO>
+
+// ===================== CARREGAR E COLOCAR PEÇAS =====================
 const loader = new GLTFLoader();
 const cache = new Map();
 function load(url) {
@@ -57,7 +322,6 @@ function load(url) {
   }
   return cache.get(url);
 }
-
 const boundsCache = new Map();
 function bounds(url) {
   if (!boundsCache.has(url)) {
@@ -71,7 +335,6 @@ function bounds(url) {
   }
   return boundsCache.get(url);
 }
-
 function prep(obj, { cast = true, receive = true } = {}) {
   obj.traverse((c) => {
     if (c.isMesh) {
@@ -81,61 +344,60 @@ function prep(obj, { cast = true, receive = true } = {}) {
   });
   return obj;
 }
-
-// caixa do objeto no mundo (depois de escala + rotação em Y + posição)
 function caixaMundo(b, x, y, z, ry, sx, sy, sz) {
-  const c = Math.cos(ry);
-  const s = Math.sin(ry);
+  const c = Math.cos(ry), s = Math.sin(ry);
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const px of [b.min.x * sx, b.max.x * sx]) {
     for (const pz of [b.min.z * sz, b.max.z * sz]) {
-      const rx = px * c + pz * s;
-      const rz = -px * s + pz * c;
-      x0 = Math.min(x0, rx);
-      x1 = Math.max(x1, rx);
-      z0 = Math.min(z0, rz);
-      z1 = Math.max(z1, rz);
+      const rx = px * c + pz * s, rz = -px * s + pz * c;
+      x0 = Math.min(x0, rx); x1 = Math.max(x1, rx);
+      z0 = Math.min(z0, rz); z1 = Math.max(z1, rz);
     }
   }
   return { x0: x + x0, x1: x + x1, z0: z + z0, z1: z + z1, top: y + b.max.y * sy };
 }
 
-// põe UMA peça no mundo; solid: 'box' | 'cil' | null  (regista colisão automática)
+// põe UMA peça. solid: 'box' | 'cil' | null (colisão automática). w / h = tamanho alvo (escala automática)
 async function put(parent, url, x, y, z, o = {}) {
-  const { ry = 0, s = 1, sx = s, sy = s, sz = s, solid = null, r = null, cast = true, receive = true } = o;
   const [src, b] = await Promise.all([load(url), bounds(url)]);
+  let s = o.s ?? 1;
+  if ((o.w || o.h) && !b.isEmpty()) {
+    const t = b.getSize(new THREE.Vector3());
+    s = o.w ? o.w / (Math.max(t.x, t.z) || 1) : o.h / (t.y || 1);
+  }
+  const sx = o.sx ?? s, sy = o.sy ?? s, sz = o.sz ?? s, ry = o.ry ?? 0;
   const obj = src.clone(true);
   obj.position.set(x, y, z);
   obj.rotation.y = ry;
   obj.scale.set(sx, sy, sz);
-  prep(obj, { cast, receive });
+  prep(obj, { cast: o.cast ?? true, receive: o.receive ?? true });
   parent.add(obj);
-  if (solid && !b.isEmpty()) {
+  if (o.solid && !b.isEmpty()) {
     const w = caixaMundo(b, x, y, z, ry, sx, sy, sz);
-    if (solid === 'box') {
+    if (o.solid === 'box') {
       colisores.push({ tipo: 'caixa', x0: w.x0, x1: w.x1, z0: w.z0, z1: w.z1, top: w.top });
     } else {
-      const rr = r ?? (Math.min(w.x1 - w.x0, w.z1 - w.z0) / 2) * 0.9;
-      colisores.push({ tipo: 'cil', x: (w.x0 + w.x1) / 2, z: (w.z0 + w.z1) / 2, r: rr, top: w.top });
+      colisores.push({
+        tipo: 'cil',
+        x: (w.x0 + w.x1) / 2,
+        z: (w.z0 + w.z1) / 2,
+        r: o.r ?? (Math.min(w.x1 - w.x0, w.z1 - w.z0) / 2) * 0.9,
+        top: w.top,
+      });
     }
   }
   return obj;
 }
 
-// muitas cópias do mesmo modelo com um único desenho (leve)
-async function scatter(url, items, { cast = true, receive = true } = {}) {
+// muitas cópias do mesmo modelo, num só desenho (para pisos)
+async function scatter(url, items, { cast = false, receive = true } = {}) {
   const src = await load(url);
   src.updateMatrixWorld(true);
   const meshes = [];
-  src.traverse((c) => {
-    if (c.isMesh) meshes.push(c);
-  });
+  src.traverse((c) => c.isMesh && meshes.push(c));
   const group = new THREE.Group();
-  const m4 = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const e = new THREE.Euler();
-  const p = new THREE.Vector3();
-  const sc = new THREE.Vector3();
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const p = new THREE.Vector3(), sc = new THREE.Vector3();
   for (const mesh of meshes) {
     const im = new THREE.InstancedMesh(mesh.geometry, mesh.material, items.length);
     items.forEach((it, i) => {
@@ -153,83 +415,135 @@ async function scatter(url, items, { cast = true, receive = true } = {}) {
   return group;
 }
 
-const safe = (nome, fn) =>
-  fn().catch((e) => {
-    console.warn(`[arena] zona "${nome}" falhou:`, e);
-  });
+// vegetação em blocos (chunks): só se desenha o que está perto da câmara
+const chunksVeg = [];
+async function scatterChunks(raiz, urlDe, plano) {
+  const chunks = new Map();
+  await Promise.all(
+    Object.entries(plano).map(async ([nome, items]) => {
+      const src = await load(urlDe(nome));
+      src.updateMatrixWorld(true);
+      const meshes = [];
+      src.traverse((c) => c.isMesh && meshes.push(c));
+      const porChunk = new Map();
+      for (const it of items) {
+        const k = Math.floor(it.x / CHUNK) + ',' + Math.floor(it.z / CHUNK);
+        if (!porChunk.has(k)) porChunk.set(k, []);
+        porChunk.get(k).push(it);
+      }
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+      const p = new THREE.Vector3(), sc = new THREE.Vector3();
+      const ehErva = /^Grass_/.test(nome);
+      for (const [k, its] of porChunk) {
+        let grp = chunks.get(k);
+        if (!grp) {
+          grp = new THREE.Group();
+          const [a, b] = k.split(',').map(Number);
+          grp.userData.cx = (a + 0.5) * CHUNK;
+          grp.userData.cz = (b + 0.5) * CHUNK;
+          chunks.set(k, grp);
+        }
+        for (const mesh of meshes) {
+          const im = new THREE.InstancedMesh(mesh.geometry, mesh.material, its.length);
+          its.forEach((it, i) => {
+            q.setFromEuler(e.set(0, it.ry, 0));
+            p.set(it.x, it.y, it.z);
+            sc.setScalar(it.s);
+            m4.compose(p, q, sc).multiply(mesh.matrixWorld);
+            im.setMatrixAt(i, m4);
+          });
+          im.castShadow = !ehErva;
+          im.receiveShadow = true;
+          if (im.computeBoundingSphere) im.computeBoundingSphere();
+          grp.add(im);
+        }
+      }
+    })
+  );
+  for (const grp of chunks.values()) {
+    raiz.add(grp);
+    chunksVeg.push(grp);
+  }
+}
 
-// ===================== MATERIAIS SIMPLES (só para pintar o chão) =====================
-const mat = (cor, extra = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: 1, ...extra });
-const MAT = {
-  caminho: mat(0xc9a66b),
-  areia: mat(0xe6d6a3),
-  lama: mat(0x5b6a3c),
-  poca: mat(0x2f5f5a, { transparent: true, opacity: 0.85, roughness: 0.3 }),
-  agua: mat(0x3a8fd0, { transparent: true, opacity: 0.8, roughness: 0.2 }),
-  verde: mat(0x7cc24f, { flatShading: true }),
-  cinza: mat(0x8d9096, { flatShading: true }),
-  neve: mat(0xf2f4f7, { flatShading: true }),
-  mastro: mat(0x6b4a2b),
-  bandeira: mat(0xc0281e),
+const safe = (nome, fn) => fn().catch((e) => console.warn(`[arena] "${nome}" falhou:`, e));
+
+// ===================== TERRENO, ÁGUA, CÉU, LUZ =====================
+const COR = {
+  relva1: new THREE.Color(0x7cc24f),
+  relva2: new THREE.Color(0x5fae45),
+  areia: new THREE.Color(0xe6d6a3),
+  fundo: new THREE.Color(0x86a79a),
+  rocha: new THREE.Color(0x85878a),
+  rochaClara: new THREE.Color(0xa7a9ad),
+  neve: new THREE.Color(0xf2f4f7),
+  lama: new THREE.Color(0x5b6a3c),
 };
 
-function disco(g, x, z, r, y, h, material, seg = 40) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), material);
-  m.position.set(x, y, z);
+function criarTerreno() {
+  const TAM = 700, N = 300;
+  const half = TAM / 2, passo = TAM / N, W = N + 1;
+  const pos = new Float32Array(W * W * 3), cor = new Float32Array(W * W * 3), H = new Float32Array(W * W);
+  for (let iz = 0; iz < W; iz++) {
+    for (let ix = 0; ix < W; ix++) {
+      const i = iz * W + ix, x = -half + ix * passo, z = -half + iz * passo;
+      H[i] = alturaTerreno(x, z);
+      pos[i * 3] = x; pos[i * 3 + 1] = H[i]; pos[i * 3 + 2] = z;
+    }
+  }
+  const c = new THREE.Color();
+  for (let iz = 0; iz < W; iz++) {
+    for (let ix = 0; ix < W; ix++) {
+      const i = iz * W + ix, x = pos[i * 3], z = pos[i * 3 + 2], h = H[i];
+      const hx0 = H[iz * W + Math.max(ix - 1, 0)], hx1 = H[iz * W + Math.min(ix + 1, N)];
+      const hz0 = H[Math.max(iz - 1, 0) * W + ix], hz1 = H[Math.min(iz + 1, N) * W + ix];
+      const decl = Math.hypot(hx1 - hx0, hz1 - hz0) / (2 * passo);
+      c.copy(COR.relva1).lerp(COR.relva2, vnoise(x * 0.05, z * 0.05));
+      if (Math.hypot(x - PANTANO.x, z - PANTANO.z) < PANTANO.r && h < 1.3) c.lerp(COR.lama, 0.85 * (1 - sm(0.6, 1.3, h)) + 0.15);
+      c.lerp(COR.areia, 1 - sm(0.15, 0.75, h)); // areia junto à água
+      c.lerp(COR.fundo, sm(-0.1, -0.9, h)); // fundo do rio e do mar
+      c.lerp(COR.rocha, sm(0.55, 1.0, decl)); // penhascos
+      c.lerp(COR.rochaClara, sm(12, 18, h) * 0.8);
+      c.lerp(COR.neve, sm(21, 24, h));
+      cor[i * 3] = c.r; cor[i * 3 + 1] = c.g; cor[i * 3 + 2] = c.b;
+    }
+  }
+  const idx = new Uint32Array(N * N * 6);
+  let k = 0;
+  for (let iz = 0; iz < N; iz++) {
+    for (let ix = 0; ix < N; ix++) {
+      const a = iz * W + ix, b = a + 1, cc = a + W, d = cc + 1;
+      idx[k++] = a; idx[k++] = cc; idx[k++] = b;
+      idx[k++] = b; idx[k++] = cc; idx[k++] = d;
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(cor, 3));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
   m.receiveShadow = true;
-  g.add(m);
+  m.castShadow = false;
+  m.frustumCulled = false;
   return m;
 }
 
-function trilha(g, x1, z1, x2, z2, w) {
-  const len = Math.hypot(x2 - x1, z2 - z1);
-  const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.06, w), MAT.caminho);
-  m.position.set((x1 + x2) / 2, 0.03, (z1 + z2) / 2);
-  m.rotation.y = Math.atan2(-(z2 - z1), x2 - x1);
+function criarAgua() {
+  const m = new THREE.Mesh(
+    new THREE.CircleGeometry(1500, 64),
+    new THREE.MeshStandardMaterial({ color: 0x3a9fd8, transparent: true, opacity: 0.78, roughness: 0.25, depthWrite: false })
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = NIVEL_MAR;
+  m.renderOrder = 1;
   m.receiveShadow = true;
-  g.add(m);
+  return m;
 }
 
-// ===================== CAMINHOS E ZONAS =====================
-const CAMINHOS = [
-  [0, 11, 0, 59, 3], // ruínas -> aldeia
-  [0, -11, 0, -55, 3], // ruínas -> castelo
-  [11, 0, 21, 0, 3], // ruínas -> plataformas
-  [-11, 0, -52, 0, 3], // ruínas -> floresta -> pântano
-  [11, 62, 36, 50, 3], // aldeia -> montanha
-  [26, -60, 44, -50, 3], // castelo -> lago
-  [-12, -12, -52, -38, 3], // ruínas -> masmorra
-];
-
-// zonas onde não nascem árvores nem rochas soltas
-const EXCLUSOES = [
-  (x, z) => Math.hypot(x, z) < 19, // ruínas
-  (x, z) => Math.hypot(x - 29, z) < 16, // plataformas
-  (x, z) => Math.hypot(x, z - 68) < 24, // aldeia
-  (x, z) => Math.abs(x) < 28 && Math.abs(z + 72) < 23, // castelo
-  (x, z) => Math.hypot(x - 58, z + 48) < 20, // lago
-  (x, z) => Math.hypot(x - 52, z - 46) < 26, // montanha
-  (x, z) => Math.hypot(x + 72, z - 8) < 23, // pântano
-  (x, z) => Math.abs(x + 54) < 17 && Math.abs(z + 52) < 17, // masmorra
-];
-
-function distSeg(px, pz, x1, z1, x2, z2) {
-  const dx = x2 - x1, dz = z2 - z1;
-  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (pz - z1) * dz) / (dx * dx + dz * dz)));
-  return Math.hypot(px - (x1 + t * dx), pz - (z1 + t * dz));
-}
-
-function livre(x, z, m = 0) {
-  if (EXCLUSOES.some((f) => f(x, z))) return false;
-  for (const c of CAMINHOS) if (distSeg(x, z, c[0], c[1], c[2], c[3]) < c[4] / 2 + 2 + m) return false;
-  return true;
-}
-
-// ===================== CÉU, CHÃO, LUZ =====================
 function texturaCeu() {
   const c = document.createElement('canvas');
-  c.width = 2;
-  c.height = 256;
+  c.width = 2; c.height = 256;
   const x = c.getContext('2d');
   const g = x.createLinearGradient(0, 0, 0, 256);
   g.addColorStop(0, '#4a9be0');
@@ -242,40 +556,10 @@ function texturaCeu() {
   return t;
 }
 
-function criarChao() {
-  const r = rng(SEED + 5);
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const x = c.getContext('2d');
-  x.fillStyle = '#86b44a';
-  x.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 1800; i++) {
-    const g = Math.floor(r() * 40);
-    x.fillStyle = `rgba(${90 + g},${150 + g},${50 + Math.floor(g / 2)},0.35)`;
-    x.beginPath();
-    x.arc(r() * 256, r() * 256, 2 + r() * 7, 0, Math.PI * 2);
-    x.fill();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(80, 80);
-  const m = new THREE.Mesh(
-    new THREE.CircleGeometry(260, 64),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 1 })
-  );
-  m.rotation.x = -Math.PI / 2;
-  m.position.y = -0.06;
-  m.receiveShadow = true;
-  return m;
-}
-
 function ajustarLuzes(scene, sun) {
   scene.traverse((o) => {
     if (o.isHemisphereLight) {
-      o.color.set(0xcfe8ff);
-      o.groundColor.set(0x7a9a4a);
-      o.intensity = 1.1;
+      o.color.set(0xcfe8ff); o.groundColor.set(0x7a9a4a); o.intensity = 1.1;
     } else if (o.isDirectionalLight && o !== sun) {
       o.intensity = 0.25;
     }
@@ -283,255 +567,209 @@ function ajustarLuzes(scene, sun) {
   if (sun) {
     sun.color.set(0xfff1d0);
     sun.intensity = 2.4;
-    sun.shadow.bias = -0.0004;
-    sun.shadow.normalBias = 0.04;
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.06;
   }
 }
 
-// ===================== PEÇAS BASE =====================
-const BLOCO = `${DUN}floor_foundation_allsides.gltf`; // bloco de pedra 2,2 x 2,2 x 2
-
-// bloco de pedra com tamanho à medida (plataformas, altar, degraus)
-function bloco(g, jobs, x, z, w, d, h) {
-  jobs.push(put(g, BLOCO, x, 0, z, { sx: w / 2.2, sz: d / 2.2, sy: h / 2 }));
-  colisores.push({ tipo: 'caixa', x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, top: h });
+// ===================== ESTRADAS E PONTES =====================
+const MAT_CAMINHO = new THREE.MeshStandardMaterial({ color: 0xc9a66b, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+function fita(g, amostras, w) {
+  const n = amostras.length;
+  const pos = new Float32Array(n * 2 * 3), idx = [];
+  for (let i = 0; i < n; i++) {
+    const a = amostras[Math.max(i - 1, 0)], b = amostras[Math.min(i + 1, n - 1)];
+    let tx = b[0] - a[0], tz = b[1] - a[1];
+    const l = Math.hypot(tx, tz) || 1;
+    tx /= l; tz /= l;
+    const nx = -tz, nz = tx, [x, z] = amostras[i];
+    for (const lado of [-1, 1]) {
+      const px = x + nx * (w / 2) * lado, pz = z + nz * (w / 2) * lado;
+      const j = (i * 2 + (lado < 0 ? 0 : 1)) * 3;
+      pos[j] = px; pos[j + 1] = alturaTerreno(px, pz) + 0.12; pos[j + 2] = pz;
+    }
+    if (i < n - 1) {
+      const a0 = i * 2, a1 = a0 + 1, b0 = a0 + 2, b1 = a0 + 3;
+      idx.push(a0, b0, a1, a1, b0, b1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, MAT_CAMINHO);
+  m.receiveShadow = true;
+  m.frustumCulled = false;
+  g.add(m);
 }
 
-// fila de paredes entre dois pontos (só linhas retas na horizontal ou na vertical)
-function muralha(g, jobs, r, x1, z1, x2, z2, { h = 4, esp = 1, pecas = ['wall'] } = {}) {
+// 4 pontes de madeira onde as estradas principais cruzam o rio (N, S, E, W)
+async function pontes(g) {
+  const jobs = [];
+  for (const th of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const R = Rrio(th), ux = Math.cos(th), uz = Math.sin(th);
+    const y = (alturaTerreno(ux * (R - 12), uz * (R - 12)) + alturaTerreno(ux * (R + 12), uz * (R + 12))) / 2;
+    const horiz = Math.abs(ux) > 0.5; // este/oeste: a ponte anda ao longo de x
+    for (const d of [-8, -4, 0, 4, 8]) {
+      const px = ux * (R + d) * (horiz ? 1 : 0), pz = uz * (R + d) * (horiz ? 0 : 1);
+      jobs.push(put(g, `${DUN}floor_wood_large.gltf`, px, y, pz, horiz ? { sz: 0.9, cast: false } : { sx: 0.9, cast: false }));
+    }
+    const c0 = R - 10, c1 = R + 10;
+    if (horiz) {
+      const a = ux * c0, b = ux * c1;
+      colisores.push({ tipo: 'caixa', x0: Math.min(a, b), x1: Math.max(a, b), z0: -1.8, z1: 1.8, top: y + 0.06 });
+    } else {
+      const a = uz * c0, b = uz * c1;
+      colisores.push({ tipo: 'caixa', x0: -1.8, x1: 1.8, z0: Math.min(a, b), z1: Math.max(a, b), top: y + 0.06 });
+    }
+  }
+  await Promise.all(jobs);
+}
+
+// ===================== AJUDAS PARA CONSTRUIR ZONAS (coordenadas locais ao centro da zona) =====================
+const BLOCO = `${DUN}floor_foundation_allsides.gltf`; // bloco de pedra 2,2 x 2,2 x 2
+const zonaO = (g, k) => ({ g, cx: ZONAS[k].x, cz: ZONAS[k].z, Y: ZONAS[k].h, jobs: [] });
+const P = (o, url, x, y, z, op) => o.jobs.push(put(o.g, url, o.cx + x, o.Y + y, o.cz + z, op));
+
+function blocoZ(o, x, z, w, d, h) {
+  P(o, BLOCO, x, 0, z, { sx: w / 2.2, sz: d / 2.2, sy: h / 2 });
+  colisores.push({ tipo: 'caixa', x0: o.cx + x - w / 2, x1: o.cx + x + w / 2, z0: o.cz + z - d / 2, z1: o.cz + z + d / 2, top: o.Y + h });
+}
+
+// fila de paredes entre dois pontos (só na horizontal ou na vertical)
+function muralhaZ(o, r, x1, z1, x2, z2, { h = 4, esp = 1, pecas = ['wall'] } = {}) {
   const len = Math.hypot(x2 - x1, z2 - z1);
   const n = Math.max(1, Math.round(len / 4));
-  const seg = len / n;
-  const dx = (x2 - x1) / len, dz = (z2 - z1) / len;
-  const ry = Math.atan2(-dz, dx);
+  const seg = len / n, dx = (x2 - x1) / len, dz = (z2 - z1) / len, ry = Math.atan2(-dz, dx);
   for (let i = 0; i < n; i++) {
     const t = (i + 0.5) * seg;
     const nome = pecas[Math.floor(r() * pecas.length)];
-    jobs.push(
-      put(g, `${DUN}${nome}.gltf`, x1 + dx * t, 0, z1 + dz * t, {
-        ry,
-        sx: seg / 4,
-        sy: h / 4,
-        sz: esp,
-        solid: 'box',
-      })
-    );
+    P(o, `${DUN}${nome}.gltf`, x1 + dx * t, 0, z1 + dz * t, { ry, sx: seg / 4, sy: h / 4, sz: esp, solid: 'box' });
   }
 }
 
-// candeeiro: poste fino + tocha acesa
-function candeeiro(g, jobs, x, z) {
-  jobs.push(put(g, `${DUN}pillar.gltf`, x, 0, z, { sx: 0.28, sz: 0.28, sy: 0.85, solid: 'cil', r: 0.3 }));
-  jobs.push(put(g, `${DUN}torch_lit.gltf`, x, 3.8, z, { s: 1.8, cast: false }));
+function candeeiroZ(o, x, z) {
+  P(o, `${DUN}pillar.gltf`, x, 0, z, { sx: 0.28, sz: 0.28, sy: 0.85, solid: 'cil', r: 0.3 });
+  P(o, `${DUN}torch_lit.gltf`, x, 3.8, z, { s: 1.8, cast: false });
 }
 
-// lajes do chão (instanciadas); cada célula é uma laje grande ou 4 pequenas
-const PEQUENAS = [
-  'floor_tile_small',
-  'floor_tile_small',
-  'floor_tile_small_broken_A',
-  'floor_tile_small_broken_B',
-  'floor_tile_small_weeds_A',
-  'floor_tile_small_weeds_B',
-  'floor_dirt_small_C',
-  'floor_dirt_small_D',
-];
-async function pisos(g, cells, r, pequenas = 0.35) {
+// casas e torres do Hexagon na cor pedida; se essa pasta não existir, usa a azul
+function edif(o, nome, cor, x, z, op = {}) {
+  o.jobs.push(
+    (async () => {
+      let url = `${HEXED}${cor}/building_${nome}_${cor}.gltf`;
+      if ((await bounds(url)).isEmpty()) url = `${HEXED}blue/building_${nome}_blue.gltf`;
+      return put(o.g, url, o.cx + x, o.Y, o.cz + z, { solid: 'box', ...op });
+    })()
+  );
+}
+const prop = (o, nome, x, z, op = {}) => P(o, `${HEXP}${nome}.gltf`, x, 0, z, { solid: 'box', ...op });
+
+const PEQUENAS = ['floor_tile_small', 'floor_tile_small', 'floor_tile_small_broken_A', 'floor_tile_small_broken_B', 'floor_tile_small_weeds_A', 'floor_tile_small_weeds_B', 'floor_dirt_small_C', 'floor_dirt_small_D'];
+async function pisosZ(o, cells, r, pequenas = 0.35) {
   const por = {};
-  const add = (n, x, z, ry) => {
-    (por[n] ||= []).push({ x, z, ry, s: 1 });
-  };
+  const add = (n, x, z, ry) => (por[n] ||= []).push({ x: o.cx + x, y: o.Y, z: o.cz + z, ry, s: 1 });
   for (const c of cells) {
     if (!c.grande && r() < pequenas) {
-      for (const dx of [-1, 1]) {
-        for (const dz of [-1, 1]) {
-          add(PEQUENAS[Math.floor(r() * PEQUENAS.length)], c.x + dx, c.z + dz, Math.floor(r() * 4) * (Math.PI / 2));
-        }
-      }
-    } else {
-      add('floor_tile_large', c.x, c.z, 0);
-    }
+      for (const dx of [-1, 1]) for (const dz of [-1, 1]) add(PEQUENAS[Math.floor(r() * PEQUENAS.length)], c.x + dx, c.z + dz, Math.floor(r() * 4) * (Math.PI / 2));
+    } else add('floor_tile_large', c.x, c.z, 0);
   }
-  const gs = await Promise.all(
-    Object.entries(por).map(([n, it]) => scatter(`${DUN}${n}.gltf`, it, { cast: false }))
-  );
-  gs.forEach((x) => g.add(x));
+  const gs = await Promise.all(Object.entries(por).map(([n, it]) => scatter(`${DUN}${n}.gltf`, it)));
+  gs.forEach((x) => o.g.add(x));
 }
 
-// ===================== RUÍNAS (centro) =====================
+// ===================== ZONAS =====================
 async function zonaRuinas(g) {
-  const r = rng(SEED + 1);
-  const jobs = [];
-
+  const o = zonaO(g, 'ruinas'), r = rng(SEED + 1);
   const cells = [];
   for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) cells.push({ x: i * 4, z: j * 4, grande: i === 0 && j === 0 });
-  jobs.push(pisos(g, cells, r, 0.5));
-
-  // altar elevado e escadas (a sul)
-  bloco(g, jobs, 0, 0, 8, 8, 1.6);
-  bloco(g, jobs, 0, 4.6, 4, 1.2, 1.2);
-  bloco(g, jobs, 0, 5.8, 4, 1.2, 0.8);
-  bloco(g, jobs, 0, 7.0, 4, 1.2, 0.4);
-
-  // 4 pilares em cima do altar
-  for (const sx of [-3.2, 3.2]) {
-    for (const sz of [-3.2, 3.2]) {
-      jobs.push(put(g, `${DUN}pillar.gltf`, sx, 1.6, sz, { solid: 'cil', r: 0.75 }));
-    }
-  }
-
-  // anel de 8 pilares (alguns partidos: dá para saltar para cima)
-  const alturas = [4, 1.6, 4, 2.2, 4, 1.2, 4, 2.0];
+  o.jobs.push(pisosZ(o, cells, r, 0.5));
+  // altar elevado (aqui fica a coroa) e escadas a sul
+  blocoZ(o, 0, 0, 8, 8, 1.6);
+  blocoZ(o, 0, 4.6, 4, 1.2, 1.2);
+  blocoZ(o, 0, 5.8, 4, 1.2, 0.8);
+  blocoZ(o, 0, 7.0, 4, 1.2, 0.4);
+  for (const sx of [-3.2, 3.2]) for (const sz of [-3.2, 3.2]) P(o, `${DUN}pillar.gltf`, sx, 1.6, sz, { solid: 'cil', r: 0.75 });
+  const alturas = [4, 1.6, 4, 2.2, 4, 1.2, 4, 2.0]; // pilares do anel (alguns partidos: dá para saltar para cima)
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
-    jobs.push(
-      put(g, `${DUN}pillar.gltf`, Math.cos(a) * 9.5, 0, Math.sin(a) * 9.5, {
-        sy: alturas[k] / 4,
-        solid: 'cil',
-        r: 0.75,
-      })
-    );
+    P(o, `${DUN}pillar.gltf`, Math.cos(a) * 9.5, 0, Math.sin(a) * 9.5, { sy: alturas[k] / 4, solid: 'cil', r: 0.75 });
   }
-
-  // muros caídos
   const p = ['wall', 'wall_cracked'];
-  muralha(g, jobs, r, -14, -11.5, -14, -4.5, { h: 2.8, pecas: p });
-  muralha(g, jobs, r, 14, -11.5, 14, -4.5, { h: 2.2, pecas: p });
-  muralha(g, jobs, r, -12, -15, -4, -15, { h: 2.6, pecas: p });
-  muralha(g, jobs, r, 5, -15, 11, -15, { h: 1.8, pecas: p });
-  muralha(g, jobs, r, -14, 6, -14, 10, { h: 1.4, pecas: p });
-  muralha(g, jobs, r, 14, 6, 14, 10, { h: 3.0, pecas: p });
-
-  // arcas
-  for (const [x, z] of [[-5, 11], [5, 12], [6, -10], [-6, -11]]) {
-    jobs.push(put(g, `${DUN}trunk_large_A.gltf`, x, 0, z, { ry: Math.floor(r() * 4) * (Math.PI / 2), solid: 'box' }));
-  }
-
-  // montes de escombros fora da arena
-  for (const [x, z, ry] of [[-18, -3, Math.PI / 2], [19, -14, 0], [-17, 15, 0], [17, 16, Math.PI / 2]]) {
-    jobs.push(put(g, `${DUN}rubble_large.gltf`, x, 0, z, { ry, solid: 'box' }));
-  }
-
-  await Promise.all(jobs);
+  muralhaZ(o, r, -14, -11.5, -14, -4.5, { h: 2.8, pecas: p });
+  muralhaZ(o, r, 14, -11.5, 14, -4.5, { h: 2.2, pecas: p });
+  muralhaZ(o, r, -12, -15, -4, -15, { h: 2.6, pecas: p });
+  muralhaZ(o, r, 5, -15, 11, -15, { h: 1.8, pecas: p });
+  muralhaZ(o, r, -14, 6, -14, 10, { h: 1.4, pecas: p });
+  muralhaZ(o, r, 14, 6, 14, 10, { h: 3.0, pecas: p });
+  for (const [x, z] of [[-5, 11], [5, 12], [6, -10], [-6, -11]]) P(o, `${DUN}trunk_large_A.gltf`, x, 0, z, { ry: Math.floor(r() * 4) * (Math.PI / 2), solid: 'box' });
+  for (const [x, z, ry] of [[-18, -3, Math.PI / 2], [19, -14, 0], [-17, 15, 0], [17, 16, Math.PI / 2]]) P(o, `${DUN}rubble_large.gltf`, x, 0, z, { ry, solid: 'box' });
+  await Promise.all(o.jobs);
 }
 
-// ===================== PLATAFORMAS (este) =====================
 async function zonaPlataformas(g) {
-  const r = rng(SEED + 2);
-  const jobs = [];
-  bloco(g, jobs, 22, 8, 6, 6, 1.0);
-  bloco(g, jobs, 28, 8, 5, 5, 2.0);
-  bloco(g, jobs, 34, 8, 5, 5, 3.2);
-  bloco(g, jobs, 26, -8, 8, 4, 1.4);
-  bloco(g, jobs, 35, -8, 4, 4, 2.6);
-  muralha(g, jobs, r, 21, -4, 21, 2, { h: 2.4, pecas: ['wall'] });
-
-  for (const [x, z] of [[30, 0], [24, 1], [32, 2]]) {
-    jobs.push(put(g, `${DUN}trunk_large_A.gltf`, x, 0, z, { ry: Math.floor(r() * 4) * (Math.PI / 2), solid: 'box' }));
-  }
-  // tochas no topo
-  for (const [x, y, z] of [[34, 3.2, 6], [34, 3.2, 10], [35, 2.6, -6], [35, 2.6, -10]]) {
-    jobs.push(put(g, `${DUN}torch_lit.gltf`, x, y + 0.4, z, { s: 1.6, cast: false }));
-  }
-  await Promise.all(jobs);
+  const o = zonaO(g, 'plataformas'), r = rng(SEED + 2);
+  blocoZ(o, -7, 8, 6, 6, 1.0);
+  blocoZ(o, -1, 8, 5, 5, 2.0);
+  blocoZ(o, 5, 8, 5, 5, 3.2);
+  blocoZ(o, -3, -8, 8, 4, 1.4);
+  blocoZ(o, 6, -8, 4, 4, 2.6);
+  muralhaZ(o, r, -8, -11, -8, -5, { h: 2.4 });
+  for (const [x, z] of [[1, 3.5], [-5, -4], [3, -3.8]]) P(o, `${DUN}trunk_large_A.gltf`, x, 0, z, { ry: Math.floor(r() * 4) * (Math.PI / 2), solid: 'box' });
+  for (const [x, y, z] of [[5, 3.2, 6], [5, 3.2, 10], [6, 2.6, -6], [6, 2.6, -10]]) P(o, `${DUN}torch_lit.gltf`, x, y + 0.4, z, { s: 1.6, cast: false });
+  await Promise.all(o.jobs);
 }
 
-// ===================== ALDEIA (sul) =====================
 async function zonaAldeia(g) {
-  const cx = 0, cz = 68;
-  const r = rng(SEED + 3);
-  const jobs = [];
-
+  const o = zonaO(g, 'aldeia'), r = rng(SEED + 3);
   const cells = [];
-  for (let ix = -8; ix <= 8; ix += 4) {
-    for (let iz = -8; iz <= 8; iz += 4) if (Math.hypot(ix, iz) <= 9) cells.push({ x: cx + ix, z: cz + iz });
-  }
-  jobs.push(pisos(g, cells, r, 0.25));
-
-  // poço
-  jobs.push(put(g, `${HEXB}building_well_blue.gltf`, cx, 0, cz, { s: 3.6, solid: 'cil', r: 1.3 }));
-
-  // casas viradas para a praça (rodadas de 90 em 90 graus)
-  const casa = (ox, oz, nome, esc) => {
-    const x = cx + ox, z = cz + oz;
-    const ang = Math.round(Math.atan2(cx - x, cz - z) / (Math.PI / 2)) * (Math.PI / 2) + FRENTE_HEX;
-    jobs.push(put(g, `${HEXB}${nome}.gltf`, x, 0, z, { ry: ang, s: esc, solid: 'box' }));
+  for (let ix = -8; ix <= 8; ix += 4) for (let iz = -8; iz <= 8; iz += 4) if (Math.hypot(ix, iz) <= 9) cells.push({ x: ix, z: iz });
+  o.jobs.push(pisosZ(o, cells, r, 0.25));
+  edif(o, 'well', 'blue', 0, 0, { s: 3.6, solid: 'cil', r: 1.3 });
+  const casa = (ox, oz, nome, cor, esc) => {
+    const ang = Math.round(Math.atan2(-ox, -oz) / (Math.PI / 2)) * (Math.PI / 2) + FRENTE_HEX;
+    edif(o, nome, cor, ox, oz, { ry: ang, s: esc });
   };
-  casa(-13, -6, 'building_home_A_blue', 5);
-  casa(13, -6, 'building_home_B_blue', 4.5);
-  casa(-15, 7, 'building_tavern_blue', 4.2);
-  casa(15, 7, 'building_market_blue', 4.2);
-  casa(-6, 14, 'building_blacksmith_blue', 4.5);
-  casa(6, 14, 'building_home_A_blue', 5);
-  casa(-13, -17, 'building_church_blue', 4.6);
-  casa(14, -17, 'building_windmill_blue', 4);
-
-  // barris e mesas de mercado
-  for (const [x, z] of [[-5, 4], [5, 4]]) {
-    jobs.push(put(g, `${DUN}table_long.gltf`, cx + x, 0, cz + z, { ry: Math.PI / 2, s: 1.1, solid: 'box' }));
-  }
-  for (const [x, z] of [[-3, -5], [4, -6], [-8, 3]]) {
-    jobs.push(put(g, `${DUN}keg.gltf`, cx + x, 0, cz + z, { s: 0.7, solid: 'cil', r: 0.6 }));
-  }
-
-  for (const sx of [-7, 7]) for (const sz of [-7, 7]) candeeiro(g, jobs, cx + sx, cz + sz);
-  await Promise.all(jobs);
+  casa(-13, -6, 'home_A', 'red', 5);
+  casa(13, -6, 'home_B', 'green', 4.5);
+  casa(-15, 7, 'tavern', 'yellow', 4.2);
+  casa(15, 7, 'market', 'blue', 4.2);
+  casa(-6, 14, 'blacksmith', 'red', 4.5);
+  casa(6, 14, 'home_A', 'yellow', 5);
+  casa(-13, -17, 'church', 'blue', 4.6);
+  casa(14, -17, 'windmill', 'green', 4);
+  for (const [x, z] of [[-5, 4], [5, 4]]) P(o, `${DUN}table_long.gltf`, x, 0, z, { ry: Math.PI / 2, s: 1.1, solid: 'box' });
+  for (const [x, z] of [[-3, -5], [4, -6], [-8, 3]]) P(o, `${DUN}keg.gltf`, x, 0, z, { s: 0.7, solid: 'cil', r: 0.6 });
+  for (const sx of [-7, 7]) for (const sz of [-7, 7]) candeeiroZ(o, sx, sz);
+  await Promise.all(o.jobs);
 }
 
-// ===================== CASTELO (norte) =====================
 async function zonaCastelo(g) {
-  const cx = 0, cz = -72;
-  const r = rng(SEED + 4);
-  const jobs = [];
-  const pw = ['wall', 'wall', 'wall_cracked', 'wall_window_closed'];
-  const op = { h: 6, esp: 1.5, pecas: pw };
-
+  const o = zonaO(g, 'castelo'), r = rng(SEED + 4);
+  const op = { h: 6, esp: 1.5, pecas: ['wall', 'wall', 'wall_cracked', 'wall_window_closed'] };
   const cells = [];
-  for (let ix = -20; ix <= 20; ix += 4) for (let iz = -16; iz <= 16; iz += 4) cells.push({ x: cx + ix, z: cz + iz, grande: true });
-  jobs.push(pisos(g, cells, r, 0));
-
-  // muralhas (o portão fica a sul, entre as duas torres)
-  muralha(g, jobs, r, cx - 22.5, cz - 17.5, cx + 22.5, cz - 17.5, op);
-  muralha(g, jobs, r, cx - 22.5, cz + 17.5, cx - 7.5, cz + 17.5, op);
-  muralha(g, jobs, r, cx + 7.5, cz + 17.5, cx + 22.5, cz + 17.5, op);
-  muralha(g, jobs, r, cx - 22.5, cz - 17.5, cx - 22.5, cz + 17.5, op);
-  muralha(g, jobs, r, cx + 22.5, cz - 17.5, cx + 22.5, cz + 17.5, op);
-
-  // torres dos cantos e do portão
-  for (const sx of [-22.5, 22.5]) {
-    for (const sz of [-17.5, 17.5]) {
-      jobs.push(put(g, `${HEXB}building_tower_A_blue.gltf`, cx + sx, 0, cz + sz, { s: 6, ry: FRENTE_HEX, solid: 'cil', r: 3 }));
-    }
-  }
-  for (const sx of [-5.2, 5.2]) {
-    jobs.push(put(g, `${HEXB}building_tower_B_blue.gltf`, cx + sx, 0, cz + 17.5, { s: 4.5, ry: FRENTE_HEX, solid: 'box' }));
-  }
-
-  // torre de menagem, quartel e campo de tiro dentro do pátio
-  jobs.push(put(g, `${HEXB}building_castle_blue.gltf`, cx, 0, cz - 7.5, { s: 4.5, ry: FRENTE_HEX, solid: 'box' }));
-  jobs.push(put(g, `${HEXB}building_barracks_blue.gltf`, cx - 14, 0, cz + 5, { s: 4.5, ry: FRENTE_HEX, solid: 'box' }));
-  jobs.push(put(g, `${HEXB}building_archeryrange_blue.gltf`, cx + 14, 0, cz + 5, { s: 4.5, ry: FRENTE_HEX, solid: 'box' }));
-  for (const sx of [-12, 12]) {
-    jobs.push(put(g, `${HEXB}building_tower_catapult_blue.gltf`, cx + sx, 0, cz - 13, { s: 4, ry: FRENTE_HEX, solid: 'box' }));
-  }
-
-  // arcas no pátio e candeeiros fora do portão
-  for (const [x, z] of [[-10, 9], [10, 11], [11, -4], [-9, -2]]) {
-    jobs.push(put(g, `${DUN}trunk_large_A.gltf`, cx + x, 0, cz + z, { ry: Math.floor(r() * 4) * (Math.PI / 2), solid: 'box' }));
-  }
-  candeeiro(g, jobs, cx - 3, cz + 22);
-  candeeiro(g, jobs, cx + 3, cz + 22);
-  await Promise.all(jobs);
+  for (let ix = -20; ix <= 20; ix += 4) for (let iz = -16; iz <= 16; iz += 4) cells.push({ x: ix, z: iz, grande: true });
+  o.jobs.push(pisosZ(o, cells, r, 0));
+  muralhaZ(o, r, -22.5, -17.5, 22.5, -17.5, op);
+  muralhaZ(o, r, -22.5, 17.5, -7.5, 17.5, op); // o portão fica a sul, entre as duas torres
+  muralhaZ(o, r, 7.5, 17.5, 22.5, 17.5, op);
+  muralhaZ(o, r, -22.5, -17.5, -22.5, 17.5, op);
+  muralhaZ(o, r, 22.5, -17.5, 22.5, 17.5, op);
+  for (const sx of [-22.5, 22.5]) for (const sz of [-17.5, 17.5]) edif(o, 'tower_A', 'blue', sx, sz, { s: 6, ry: FRENTE_HEX, solid: 'cil', r: 3 });
+  for (const sx of [-5.2, 5.2]) edif(o, 'tower_B', 'blue', sx, 17.5, { s: 4.5, ry: FRENTE_HEX });
+  edif(o, 'castle', 'blue', 0, -7.5, { s: 4.5, ry: FRENTE_HEX });
+  edif(o, 'barracks', 'red', -14, 5, { s: 4.5, ry: FRENTE_HEX });
+  edif(o, 'archeryrange', 'green', 14, 5, { s: 4.5, ry: FRENTE_HEX });
+  for (const sx of [-12, 12]) edif(o, 'tower_catapult', 'blue', sx, -13, { s: 4, ry: FRENTE_HEX });
+  for (const [x, z] of [[-10, 9], [10, 11], [11, -4], [-9, -2]]) P(o, `${DUN}trunk_large_A.gltf`, x, 0, z, { ry: Math.floor(r() * 4) * (Math.PI / 2), solid: 'box' });
+  candeeiroZ(o, -3, 22);
+  candeeiroZ(o, 3, 22);
+  await Promise.all(o.jobs);
 }
 
-// ===================== MASMORRA (noroeste) — labirinto =====================
 async function zonaMasmorra(g) {
-  const cx = -54, cz = -52;
+  const o = zonaO(g, 'masmorra'), r = rng(SEED + 6);
   const cols = 6, rows = 6, cel = 4;
-  const r = rng(SEED + 6);
-  const jobs = [];
-
-  // gera o labirinto (percorre as células e vai abrindo passagens)
   const meio = Math.floor(cols / 2);
   const vis = Array.from({ length: rows }, () => Array(cols).fill(false));
   const hor = Array.from({ length: rows + 1 }, () => Array(cols).fill(true));
@@ -545,10 +783,7 @@ async function zonaMasmorra(g) {
     if (rr < rows - 1 && !vis[rr + 1][cc]) viz.push([rr + 1, cc, 's']);
     if (cc > 0 && !vis[rr][cc - 1]) viz.push([rr, cc - 1, 'o']);
     if (cc < cols - 1 && !vis[rr][cc + 1]) viz.push([rr, cc + 1, 'e']);
-    if (!viz.length) {
-      pilha.pop();
-      continue;
-    }
+    if (!viz.length) { pilha.pop(); continue; }
     const [nr, nc, d] = viz[Math.floor(r() * viz.length)];
     if (d === 'n') hor[rr][cc] = false;
     if (d === 's') hor[rr + 1][cc] = false;
@@ -559,277 +794,135 @@ async function zonaMasmorra(g) {
   }
   hor[rows][meio] = false; // entrada a sul
   for (let k = 0; k < 6; k++) hor[1 + Math.floor(r() * (rows - 1))][Math.floor(r() * cols)] = false; // atalhos
-
-  const x0 = cx - (cols * cel) / 2;
-  const z0 = cz - (rows * cel) / 2;
-
+  const x0 = -(cols * cel) / 2, z0 = -(rows * cel) / 2;
   const cells = [];
   for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) cells.push({ x: x0 + (j + 0.5) * cel, z: z0 + (i + 0.5) * cel, grande: true });
-  jobs.push(pisos(g, cells, r, 0));
-
+  o.jobs.push(pisosZ(o, cells, r, 0));
   const pw = ['wall', 'wall', 'wall', 'wall_cracked', 'wall_window_closed'];
-  const parede = (x, z, ry) => {
-    const nome = pw[Math.floor(r() * pw.length)];
-    jobs.push(put(g, `${DUN}${nome}.gltf`, x, 0, z, { ry, solid: 'box' }));
-  };
+  const parede = (x, z, ry) => P(o, `${DUN}${pw[Math.floor(r() * pw.length)]}.gltf`, x, 0, z, { ry, solid: 'box' });
   for (let i = 0; i <= rows; i++) for (let j = 0; j < cols; j++) if (hor[i][j]) parede(x0 + (j + 0.5) * cel, z0 + i * cel, 0);
   for (let i = 0; i < rows; i++) for (let j = 0; j <= cols; j++) if (ver[i][j]) parede(x0 + j * cel, z0 + (i + 0.5) * cel, Math.PI / 2);
-
-  // pilares nos cruzamentos, para não ficarem buracos nos cantos
-  for (let i = 0; i <= rows; i++) {
-    for (let j = 0; j <= cols; j++) {
-      const toca =
-        (j > 0 && hor[i][j - 1]) || (j < cols && hor[i][j]) || (i > 0 && ver[i - 1][j]) || (i < rows && ver[i][j]);
-      if (toca) jobs.push(put(g, `${DUN}pillar.gltf`, x0 + j * cel, 0, z0 + i * cel, { sx: 0.65, sz: 0.65 }));
-    }
+  for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
+    const toca = (j > 0 && hor[i][j - 1]) || (j < cols && hor[i][j]) || (i > 0 && ver[i - 1][j]) || (i < rows && ver[i][j]);
+    if (toca) P(o, `${DUN}pillar.gltf`, x0 + j * cel, 0, z0 + i * cel, { sx: 0.65, sz: 0.65 });
   }
-
-  // arca e chave no canto mais afastado da entrada
-  jobs.push(put(g, `${DUN}trunk_large_A.gltf`, x0 + cel / 2, 0, z0 + cel / 2, { solid: 'box' }));
-  jobs.push(put(g, `${DUN}key.gltf`, x0 + cel / 2, 1.25, z0 + cel / 2, { s: 1.5, cast: false }));
-  // tochas à entrada
-  jobs.push(put(g, `${DUN}torch_lit.gltf`, x0 + (meio - 0.5) * cel + 0.3, 0.4, z0 + rows * cel + 1.2, { s: 1.6, cast: false }));
-  jobs.push(put(g, `${DUN}torch_lit.gltf`, x0 + (meio + 1.5) * cel - 0.3, 0.4, z0 + rows * cel + 1.2, { s: 1.6, cast: false }));
-  await Promise.all(jobs);
+  P(o, `${DUN}trunk_large_A.gltf`, x0 + cel / 2, 0, z0 + cel / 2, { solid: 'box' });
+  P(o, `${DUN}key.gltf`, x0 + cel / 2, 1.25, z0 + cel / 2, { s: 1.5, cast: false });
+  P(o, `${DUN}torch_lit.gltf`, x0 + (meio - 0.5) * cel + 0.3, 0.4, z0 + rows * cel + 1.2, { s: 1.6, cast: false });
+  P(o, `${DUN}torch_lit.gltf`, x0 + (meio + 1.5) * cel - 0.3, 0.4, z0 + rows * cel + 1.2, { s: 1.6, cast: false });
+  await Promise.all(o.jobs);
 }
 
-// ===================== LAGO (nordeste) =====================
+async function zonaAcampamento(g) {
+  const o = zonaO(g, 'acampamento');
+  for (const [x, z, ry] of [[-9, -7, 0.3], [-3, -9.5, 0.1], [4, -9.5, -0.1], [10, -7, -0.3]]) prop(o, 'tent', x, z, { ry, h: 3.4 });
+  for (const z of [-6, 0, 6]) prop(o, 'target', 11, z, { ry: -Math.PI / 2, h: 2.6, solid: 'cil' });
+  for (const z of [3, 7]) prop(o, 'weaponrack', -8, z, { h: 2.2 });
+  prop(o, 'barrel', -4, 6, { h: 1.3, solid: 'cil' });
+  prop(o, 'crate_A_big', -2, 7, { h: 1.4 });
+  prop(o, 'crate_B_small', -3.2, 8.2, { h: 0.9 });
+  prop(o, 'wheelbarrow', 2, 6, { h: 1.3 });
+  prop(o, 'sack', 3.5, 7, { h: 0.9, solid: 'cil' });
+  prop(o, 'flag_blue', -12, 0, { h: 5, solid: 'cil' });
+  prop(o, 'flag_red', 13, -11, { h: 5, solid: 'cil' });
+  // fogueira ao centro, com bancos
+  P(o, `${DUN}torch_lit.gltf`, 0, 0, 0, { s: 2.4, cast: false });
+  for (const [x, z] of [[-2.4, 0], [2.4, 0], [0, 2.4], [0, -2.4]]) P(o, `${DUN}stool.gltf`, x, 0, z, { s: 1.1, solid: 'cil', r: 0.5 });
+  await Promise.all(o.jobs);
+}
+
+async function zonaMina(g) {
+  const o = zonaO(g, 'mina');
+  edif(o, 'mine', 'blue', 0, -6, { w: 9 });
+  edif(o, 'lumbermill', 'green', -12, 4, { w: 8 });
+  prop(o, 'resource_stone', 6, 2, { h: 1.6 });
+  prop(o, 'resource_stone', 8.5, -1, { h: 1.6 });
+  prop(o, 'resource_lumber', -8, 9, { h: 1.6 });
+  prop(o, 'resource_lumber', -5, 10, { h: 1.6 });
+  prop(o, 'wheelbarrow', 4, 4, { h: 1.3 });
+  prop(o, 'pallet', 9, 6, { h: 0.5 });
+  prop(o, 'crate_A_big', 6, 7, { h: 1.4 });
+  prop(o, 'barrel', 2, 8, { h: 1.3, solid: 'cil' });
+  prop(o, 'ladder', -4, -2, { h: 3 });
+  for (const [x, z, ry] of [[12, -6, 0], [-14, -8, Math.PI / 2]]) P(o, `${DUN}rubble_large.gltf`, x, 0, z, { ry, solid: 'box' });
+  await Promise.all(o.jobs);
+}
+
+// lago: cais de madeira e nenúfares (a água e a ilha vêm do terreno)
 async function zonaLago(g) {
-  const cx = 58, cz = -48, R = 15;
   const jobs = [];
-  disco(g, cx, cz, R + 2, 0.02, 0.04, MAT.areia, 48);
-  disco(g, cx, cz, R, 0.04, 0.08, MAT.agua, 48);
-  zonasAgua.push({ x: cx, z: cz, r: R, f: 0.45 });
-
-  // ilha
-  disco(g, cx, cz, 4, 0.15, 0.3, MAT.areia, 24);
-  colisores.push({ tipo: 'cil', x: cx, z: cz, r: 4, top: 0.3 });
-
-  // ponte de madeira da margem oeste até à ilha
-  for (const px of [44, 48, 52]) {
-    jobs.push(put(g, `${DUN}floor_wood_large.gltf`, px, 0.2, cz, { sz: 0.6, cast: false }));
-    colisores.push({ tipo: 'caixa', x0: px - 2, x1: px + 2, z0: cz - 1.2, z1: cz + 1.2, top: 0.3 });
+  let costa = 34;
+  for (let d = 34; d > 4; d -= 1) { if (alturaTerreno(LAGO.x - d, LAGO.z) < 0.25) { costa = d; break; } }
+  for (let d = costa + 3; d > costa - 9; d -= 4) {
+    const x = LAGO.x - d;
+    jobs.push(put(g, `${DUN}floor_wood_large.gltf`, x, 0.32, LAGO.z, { sz: 0.6, cast: false }));
+    colisores.push({ tipo: 'caixa', x0: x - 2, x1: x + 2, z0: LAGO.z - 1.2, z1: LAGO.z + 1.2, top: 0.37 });
   }
-  // cais a sul
-  jobs.push(put(g, `${DUN}floor_wood_large.gltf`, cx, 0.2, cz + R - 2, { sx: 0.6, cast: false }));
-  colisores.push({ tipo: 'caixa', x0: cx - 1.2, x1: cx + 1.2, z0: cz + R - 4, z1: cz + R, top: 0.3 });
+  const r = rng(SEED + 10);
+  for (let t = 0, n = 0; t < 400 && n < 18; t++) {
+    const a = r() * Math.PI * 2, d = 6 + r() * 15;
+    const x = LAGO.x + Math.cos(a) * d, z = LAGO.z + Math.sin(a) * d;
+    if (alturaTerreno(x, z) > -0.5 || (Math.abs(z - LAGO.z) < 2.6 && x < LAGO.x)) continue;
+    jobs.push(put(g, `${HEXN}waterlily_${r() < 0.5 ? 'A' : 'B'}.gltf`, x, NIVEL_MAR + 0.04, z, { ry: r() * 6.28, w: 1.2 + r(), cast: false }));
+    n++;
+  }
   await Promise.all(jobs);
 }
 
-// ===================== PÂNTANO (extremo oeste) =====================
 async function zonaPantano(g) {
-  const cx = -72, cz = 8, R = 20;
-  const r = rng(SEED + 7);
-  const jobs = [];
-  disco(g, cx, cz, R, 0.03, 0.06, MAT.lama, 40);
-
-  // poças (andar nelas é mais lento)
-  for (let k = 0; k < 12; k++) {
-    const a = r() * Math.PI * 2;
-    const rad = r() * (R - 4);
-    const px = cx + Math.cos(a) * rad, pz = cz + Math.sin(a) * rad;
-    if (Math.abs(pz - cz) < 3.2) continue;
-    const pr = 1.5 + r() * 1.7;
-    disco(g, px, pz, pr, 0.05, 0.04, MAT.poca, 20);
-    zonasAgua.push({ x: px, z: pz, r: pr, f: 0.65 });
-  }
-
-  // passadiço de madeira de lado a lado
-  for (let px = cx - 18; px <= cx + 18; px += 4) {
-    jobs.push(put(g, `${DUN}floor_wood_large.gltf`, px, 0.12, cz, { sz: 0.5, cast: false }));
-    colisores.push({ tipo: 'caixa', x0: px - 2, x1: px + 2, z0: cz - 1, z1: cz + 1, top: 0.2 });
+  const jobs = [], r = rng(SEED + 7);
+  for (let t = 0, n = 0; t < 600 && n < 30; t++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * PANTANO.r;
+    const x = PANTANO.x + Math.cos(a) * d, z = PANTANO.z + Math.sin(a) * d;
+    const h = alturaTerreno(x, z);
+    if (h < -0.5 || h > 0.2 || pertoDeEstrada(x, z, 3)) continue;
+    jobs.push(put(g, `${HEXN}waterplant_${'ABC'[Math.floor(r() * 3)]}.gltf`, x, Math.max(h, NIVEL_MAR) + 0.04, z, { ry: r() * 6.28, w: 2 + r() * 1.5, cast: false }));
+    n++;
   }
   await Promise.all(jobs);
 }
 
-// ===================== MONTANHA (sudeste) — degraus que se sobem a andar =====================
-function zonaMontanha(g) {
-  const cx = 52, cz = 46;
-  const N = 18, Rm = 18, H = 0.45;
-  for (let i = 0; i < N; i++) {
-    const h = H * (i + 1);
-    const rr = Rm - i * 0.9;
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, H, 28), i < 6 ? MAT.verde : i < 13 ? MAT.cinza : MAT.neve);
-    m.position.set(cx, h - H / 2, cz);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    g.add(m);
-    colisores.push({ tipo: 'cil', x: cx, z: cz, r: rr, top: h });
-  }
-  const topo = H * N;
-  const mastro = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3, 8), MAT.mastro);
-  mastro.position.set(cx, topo + 1.5, cz);
+// montanha: bandeira no pico (o relevo vem do terreno)
+async function zonaMontanha(g) {
+  const x = MONTANHA.x, z = MONTANHA.z, y = alturaTerreno(x, z);
+  const mastro = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 6, 8), new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 1 }));
+  mastro.position.set(x, y + 3, z);
   mastro.castShadow = true;
   g.add(mastro);
-  const flag = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.6, 0.04), MAT.bandeira);
-  flag.position.set(cx + 0.55, topo + 2.5, cz);
-  flag.castShadow = true;
-  g.add(flag);
+  const bandeira = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.3, 0.06), new THREE.MeshStandardMaterial({ color: 0xc0281e, roughness: 1 }));
+  bandeira.position.set(x + 1.2, y + 5.2, z);
+  bandeira.castShadow = true;
+  g.add(bandeira);
+  await Promise.all([
+    put(g, `${DUN}torch_lit.gltf`, x - 2.5, y, z + 1.5, { s: 2.2, cast: false }),
+    put(g, `${DUN}torch_lit.gltf`, x + 2.5, y, z - 1.5, { s: 2.2, cast: false }),
+  ]);
 }
 
-// ===================== FLORESTA, ROCHAS, ERVA (instanciado) =====================
-const ARVORES = [
-  'Tree_1_A', 'Tree_1_B', 'Tree_1_C',
-  'Tree_2_A', 'Tree_2_B', 'Tree_2_C', 'Tree_2_D', 'Tree_2_E',
-  'Tree_3_A', 'Tree_3_B', 'Tree_3_C',
-  'Tree_4_A', 'Tree_4_B', 'Tree_4_C',
-];
-const MORTAS = ['Tree_Bare_1_A', 'Tree_Bare_1_B', 'Tree_Bare_2_A', 'Tree_Bare_2_B'];
-const ROCHAS = ['Rock_1_A', 'Rock_1_D', 'Rock_1_G', 'Rock_2_B', 'Rock_2_E', 'Rock_3_B', 'Rock_3_H', 'Rock_3_L'];
-const ARBUSTOS = ['Bush_1_A', 'Bush_2_A', 'Bush_2_D', 'Bush_3_A', 'Bush_4_B', 'Bush_4_E'];
-const ERVA = ['Grass_1_A', 'Grass_1_C', 'Grass_2_A', 'Grass_2_C'];
+// ===================== VEGETAÇÃO E NUVENS =====================
 const urlF = (n) => `${FOR}${n}_Color1.gltf`;
-
-async function floresta(g) {
-  const r = rng(SEED + 8);
-  const nomes = [...ARVORES, ...MORTAS, ...ROCHAS, ...ARBUSTOS, ...ERVA];
+async function vegetacao(g) {
   const B = {};
-  await Promise.all(
-    nomes.map(async (n) => {
-      B[n] = await bounds(urlF(n));
-    })
-  );
-  const tam = (n) => B[n].getSize(new THREE.Vector3());
-
-  const plano = {};
-  const add = (n, x, z, s, col) => {
-    (plano[n] ||= []).push({ x, z, s, ry: r() * Math.PI * 2 });
-    if (col) colisores.push({ tipo: 'cil', x, z, r: col.r, top: col.top });
-  };
-  const pick = (a) => a[Math.floor(r() * a.length)];
-  const nodisco = (cx, cz, rMin, rMax) => () => {
-    const a = r() * Math.PI * 2;
-    const d = Math.sqrt(rMin * rMin + r() * (rMax * rMax - rMin * rMin));
-    return [cx + Math.cos(a) * d, cz + Math.sin(a) * d];
-  };
-  const arvore = (n, x, z, hmin, hmax) => {
-    const h = hmin + r() * (hmax - hmin);
-    add(n, x, z, h / (tam(n).y || 1), { r: Math.max(0.35, 0.045 * h), top: 50 });
-  };
-  const rocha = (n, x, z, wmin, wmax) => {
-    const w = wmin + r() * (wmax - wmin);
-    const t = tam(n);
-    const s = w / (Math.max(t.x, t.z) || 1);
-    add(n, x, z, s, { r: w * 0.4, top: B[n].max.y * s });
-  };
-  const semear = (n, tent, amostra, fazer, margem = 0) => {
-    let c = 0;
-    for (let t = 0; t < tent && c < n; t++) {
-      const [x, z] = amostra();
-      if (!livre(x, z, margem)) continue;
-      fazer(x, z);
-      c++;
-    }
-  };
-
-  // floresta densa a oeste
-  semear(150, 1500, nodisco(-34, 0, 4, 32), (x, z) => arvore(r() < 0.1 ? pick(MORTAS) : pick(ARVORES), x, z, 8, 13), 1);
-  // árvores soltas pelo resto do mapa
-  semear(70, 1200, nodisco(0, 0, 20, 92), (x, z) => arvore(pick(ARVORES), x, z, 6, 11), 1);
-  // anel de árvores no limite do mapa
-  semear(260, 1800, nodisco(0, 0, 91, 101), (x, z) => arvore(pick(ARVORES), x, z, 9, 14));
-  // mais árvores para lá do limite (só decoração, sem colisão)
-  for (let i = 0; i < 140; i++) {
-    const a = r() * Math.PI * 2;
-    const d = 102 + r() * 14;
-    const n = pick(ARVORES);
-    const h = 10 + r() * 5;
-    (plano[n] ||= []).push({ x: Math.cos(a) * d, z: Math.sin(a) * d, s: h / (tam(n).y || 1), ry: r() * Math.PI * 2 });
-  }
-  // rochas
-  semear(70, 1200, nodisco(0, 0, 18, 92), (x, z) => rocha(pick(ROCHAS), x, z, 1.8, 4.5), 1);
-  // arbustos e erva
-  semear(160, 1500, nodisco(0, 0, 14, 95), (x, z) => {
-    const n = pick(ARBUSTOS);
-    const w = 1.4 + r() * 1.2;
-    add(n, x, z, w / (Math.max(tam(n).x, tam(n).z) || 1));
-  });
-  semear(900, 5000, nodisco(0, 0, 12, 97), (x, z) => {
-    const n = pick(ERVA);
-    add(n, x, z, (1 + r() * 0.7) / (tam(n).y || 1));
-  });
-
-  // árvores mortas no pântano (a zona está excluída das outras, por isso não usa "livre")
-  const pantano = nodisco(-72, 8, 2, 18);
-  for (let t = 0, c = 0; t < 400 && c < 14; t++) {
-    const [x, z] = pantano();
-    if (Math.abs(z - 8) < 3) continue; // deixa o passadiço livre
-    arvore(pick(MORTAS), x, z, 5, 8);
-    c++;
-  }
-  // rochas à volta da base da montanha
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * Math.PI * 2 + r() * 0.4;
-    const d = 21.5 + r() * 2;
-    rocha(pick(ROCHAS), 52 + Math.cos(a) * d, 46 + Math.sin(a) * d, 2, 4);
-  }
-  // árvore na ilha do lago
-  arvore(pick(ARVORES), 59, -47.5, 6, 8);
-
-  const gs = await Promise.all(Object.entries(plano).map(([n, it]) => scatter(urlF(n), it)));
-  gs.forEach((x) => g.add(x));
+  await Promise.all(TODOS_FLORESTA.map(async (n) => (B[n] = await bounds(urlF(n)))));
+  const v = new THREE.Vector3();
+  const tam = (n) => B[n].getSize(v.clone());
+  const topo = (n) => B[n].max.y;
+  const { plano, cols } = gerarPlano(tam, topo);
+  colisores.push(...cols);
+  await scatterChunks(g, urlF, plano);
 }
 
-// ===================== HORIZONTE: colinas, montanhas, nuvens, plantas de água =====================
-async function horizonte(g, nuvens) {
-  const r = rng(SEED + 9);
-  const hex = (n) => `${HEXN}${n}.gltf`;
-  const MONT = ['mountain_A_grass_trees', 'mountain_B_grass_trees', 'mountain_C_grass_trees'];
-  const COL = ['hills_A_trees', 'hills_B_trees', 'hills_C_trees'];
-  const NUV = ['cloud_big', 'cloud_small'];
-  const AG = ['waterlily_A', 'waterlily_B', 'waterplant_A', 'waterplant_B', 'waterplant_C'];
-
-  const B = {};
-  await Promise.all([...MONT, ...COL, ...NUV, ...AG].map(async (n) => (B[n] = await bounds(hex(n)))));
-  const larg = (n) => {
-    const t = B[n].getSize(new THREE.Vector3());
-    return Math.max(t.x, t.z) || 1;
-  };
-  const pick = (a) => a[Math.floor(r() * a.length)];
-  const longe = { cast: false, receive: true };
-  const jobs = [];
-
-  const NM = 22;
-  for (let i = 0; i < NM; i++) {
-    const a = (i / NM) * Math.PI * 2 + (r() - 0.5) * 0.15;
-    const d = 175 + r() * 25;
-    const n = pick(MONT);
-    jobs.push(put(g, hex(n), Math.cos(a) * d, -1, Math.sin(a) * d, { ry: r() * Math.PI * 2, s: (70 + r() * 25) / larg(n), ...longe }));
-  }
-  const NH = 26;
-  for (let i = 0; i < NH; i++) {
-    const a = (i / NH) * Math.PI * 2 + (r() - 0.5) * 0.2;
-    const d = 125 + r() * 20;
-    const n = pick(COL);
-    jobs.push(put(g, hex(n), Math.cos(a) * d, -0.5, Math.sin(a) * d, { ry: r() * Math.PI * 2, s: (35 + r() * 15) / larg(n), ...longe }));
-  }
-  for (let i = 0; i < 10; i++) {
-    const a = r() * Math.PI * 2;
-    const d = 40 + r() * 190;
-    const n = pick(NUV);
-    jobs.push(
-      put(g, hex(n), Math.cos(a) * d, 80 + r() * 40, Math.sin(a) * d, { s: (22 + r() * 18) / larg(n), cast: false, receive: false }).then(
-        (o) => {
-          nuvens.push(o);
-          return o;
-        }
-      )
-    );
-  }
-
-  // nenúfares no lago e plantas junto às poças do pântano
-  const agua = { cast: false, receive: true };
+const nuvens = [];
+async function nuvensCeu(g) {
+  const r = rng(SEED + 9), jobs = [];
   for (let i = 0; i < 14; i++) {
-    const a = r() * Math.PI * 2;
-    const d = 4 + r() * 10;
-    const x = 58 + Math.cos(a) * d, z = -48 + Math.sin(a) * d;
-    if (z > -49.4 && z < -46.6 && x < 58) continue; // não tapar a ponte
-    const n = pick(AG.slice(0, 2));
-    jobs.push(put(g, hex(n), x, 0.09, z, { ry: r() * 6.28, s: (1.2 + r()) / larg(n), ...agua }));
-  }
-  for (const q of zonasAgua.filter((w) => w.x < -60)) {
-    const n = pick(AG.slice(2));
-    jobs.push(put(g, hex(n), q.x + q.r * 0.6, 0.05, q.z, { ry: r() * 6.28, s: 2.4 / larg(n), ...agua }));
+    const a = r() * Math.PI * 2, d = 30 + r() * 380;
+    jobs.push(
+      put(g, `${HEXN}${r() < 0.5 ? 'cloud_big' : 'cloud_small'}.gltf`, Math.cos(a) * d, 85 + r() * 45, Math.sin(a) * d, { w: 24 + r() * 20, cast: false, receive: false }).then((o) => {
+        nuvens.push(o);
+        return o;
+      })
+    );
   }
   await Promise.all(jobs);
 }
@@ -841,40 +934,38 @@ export async function buildArena({ scene, renderer, camera, sun }) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  if (camera && camera.far < 600) {
-    camera.far = 600;
+  if (camera && camera.far < 800) {
+    camera.far = 800;
     camera.updateProjectionMatrix();
   }
-
   scene.background = texturaCeu();
-  scene.fog = new THREE.Fog(0xcfe6f3, 90, 340);
+  scene.fog = new THREE.Fog(0xcfe6f3, 80, 330);
   ajustarLuzes(scene, sun);
 
   const raiz = new THREE.Group();
-  raiz.name = 'mundo';
+  raiz.name = 'ilha';
   scene.add(raiz);
-  raiz.add(criarChao());
-
-  // caminhos de terra
-  for (const c of CAMINHOS) trilha(raiz, c[0], c[1], c[2], c[3], c[4]);
-
-  const nuvens = [];
-  zonaMontanha(raiz);
+  raiz.add(criarTerreno());
+  raiz.add(criarAgua());
+  for (const e of ESTRADAS) fita(raiz, e.amostras, e.w);
 
   await Promise.all([
+    safe('Pontes', () => pontes(raiz)),
     safe('Ruínas', () => zonaRuinas(raiz)),
     safe('Plataformas', () => zonaPlataformas(raiz)),
     safe('Aldeia', () => zonaAldeia(raiz)),
     safe('Castelo', () => zonaCastelo(raiz)),
     safe('Masmorra', () => zonaMasmorra(raiz)),
+    safe('Acampamento', () => zonaAcampamento(raiz)),
+    safe('Mina', () => zonaMina(raiz)),
     safe('Lago', () => zonaLago(raiz)),
     safe('Pântano', () => zonaPantano(raiz)),
-    safe('Floresta', () => floresta(raiz)),
+    safe('Montanha', () => zonaMontanha(raiz)),
+    safe('Vegetação', () => vegetacao(raiz)),
+    safe('Nuvens', () => nuvensCeu(raiz)),
   ]);
-  // o horizonte precisa de saber onde ficam as poças do pântano
-  await safe('Horizonte', () => horizonte(raiz, nuvens));
 
-  // as nuvens andam devagar
+  // a cada imagem: nuvens a andar e só se desenha a vegetação que está perto
   let ult = performance.now();
   const anim = (t) => {
     requestAnimationFrame(anim);
@@ -882,10 +973,12 @@ export async function buildArena({ scene, renderer, camera, sun }) {
     ult = t;
     for (const c of nuvens) {
       c.position.x += dt * 1.2;
-      if (c.position.x > 240) c.position.x = -240;
+      if (c.position.x > 420) c.position.x = -420;
     }
+    const cx = camera.position.x, cz = camera.position.z, lim = DIST_VISTA + CHUNK * 0.75;
+    for (const grp of chunksVeg) grp.visible = Math.hypot(grp.userData.cx - cx, grp.userData.cz - cz) < lim;
   };
   requestAnimationFrame(anim);
 
-  return { raiz, colisores, zonasAgua, raio: RAIO };
+  return { raiz, colisores, zonasAgua, alturaTerreno, zonas: ZONAS, raio: RAIO_JOGO };
 }

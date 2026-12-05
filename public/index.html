@@ -47,18 +47,25 @@
     renderer.shadowMap.enabled = true;
     document.body.appendChild(renderer.domElement);
     let arena = null;
-const aviso = document.createElement("div");
-aviso.style.cssText = "position:fixed;bottom:50px;left:10px;z-index:99;background:#222;color:#fff;padding:6px 10px;border-radius:6px;font:14px sans-serif";
-aviso.textContent = "Arena: a carregar...";
-document.body.appendChild(aviso);
-import("./arena.js")
-  .then((m) => m.buildArena({ scene, renderer, camera }))
-  .then((a) => { arena = a; aviso.remove(); })
-  .catch((e) => {
-    console.error("Arena falhou:", e);
-    aviso.style.background = "#c00";
-    aviso.textContent = "Arena falhou: " + (e && e.message ? e.message : e);
-  });
+    let TERRENO = () => 0;   // altura do chão (o arena.js preenche isto)
+    const aviso = document.createElement("div");
+    aviso.style.cssText = "position:fixed;bottom:50px;left:10px;z-index:99;background:#222;color:#fff;padding:6px 10px;border-radius:6px;font:14px sans-serif";
+    aviso.textContent = "Mundo: a carregar...";
+    document.body.appendChild(aviso);
+    import("./arena.js")
+      .then((m) => m.buildArena({ scene, renderer, camera, sun }))
+      .then((a) => {
+        arena = a;
+        TERRENO = a.alturaTerreno;
+        colisores.push(...a.colisores);
+        ZONAS_AGUA.push(...a.zonasAgua);
+        aviso.remove();
+      })
+      .catch((e) => {
+        console.error("Arena falhou:", e);
+        aviso.style.background = "#c00";
+        aviso.textContent = "Arena falhou: " + (e && e.message ? e.message : e);
+      });
     // ---------- Luzes ----------
     scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa66, 1.0));
     const sun = new THREE.DirectionalLight(0xffffff, 1.5);
@@ -80,7 +87,7 @@ import("./arena.js")
     // =====================================================
     //                         MAPA
     // =====================================================
-    const ARENA_RADIUS = 100;
+    const ARENA_RADIUS = 285;
     const NUCLEO = 41;     // raio da zona central onde se espalham árvores e rochas
     const STEP = 0.5;      // altura máxima que o boneco sobe sem saltar (degraus)
     const RAIO_JOGADOR = 0.45;
@@ -637,22 +644,30 @@ import("./arena.js")
     }
     criarMasmorra(-54, -52);
 
+    // mapa antigo escondido (o mapa novo está em arena.js)
+    for (const o of [...scene.children]) {
+      if (!o.isLight && o !== sun.target) o.visible = false;
+    }
+    colisores.length = 0;
+    ZONAS_AGUA.length = 0;
+
     // ---------- Nome da área onde estás ----------
     const AREAS = [
-      { nome: "Ruínas",      x: 0,   z: 0,   r: 16 },
-      { nome: "Plataformas", x: 29,  z: 0,   r: 14 },
-      { nome: "Floresta",    x: -30, z: 0,   r: 22 },
-      { nome: "Aldeia",      x: 0,   z: 68,  r: 20 },
-      { nome: "Castelo",     x: 0,   z: -72, r: 24 },
-      { nome: "Lago",        x: 58,  z: -48, r: 20 },
-      { nome: "Montanha",    x: 52,  z: 46,  r: 22 },
-      { nome: "Pântano",     x: -72, z: 8,   r: 24 },
-      { nome: "Masmorra",    x: -54, z: -52, r: 26 },
+      { nome: "Ruínas",      x: 0,    z: 0,    r: 26 },
+      { nome: "Plataformas", x: 58,   z: 0,    r: 20 },
+      { nome: "Aldeia",      x: 0,    z: 52,   r: 28 },
+      { nome: "Acampamento", x: -62,  z: -10,  r: 18 },
+      { nome: "Castelo",     x: 0,    z: -168, r: 36 },
+      { nome: "Masmorra",    x: -178, z: -58,  r: 22 },
+      { nome: "Mina",        x: -110, z: -160, r: 24 },
+      { nome: "Lago",        x: 150,  z: -115, r: 34 },
+      { nome: "Pântano",     x: -140, z: 110,  r: 36 },
+      { nome: "Montanha",    x: 130,  z: 120,  r: 46 },
     ];
     const localEl = document.getElementById("local");
     let ultimaArea = "";
     function atualizarLocal(px, pz) {
-      let nome = "Campo aberto";
+      let nome = TERRENO(px, pz) < 0.2 ? "Rio" : (Math.hypot(px, pz) > 118 ? "Floresta" : "Prado central");
       for (const a of AREAS) {
         if (Math.hypot(px - a.x, pz - a.z) < a.r) { nome = a.nome; break; }
       }
@@ -705,7 +720,7 @@ import("./arena.js")
 
     // altura do chão por baixo do jogador (0 = relva)
     function alturaSuporte(x, z, y) {
-      let h = 0;
+      let h = TERRENO(x, z);
       const m = 0.2;   // margem para não cair logo ao chegar à borda
       for (const c of colisores) {
         if (c.top > y + STEP) continue;
@@ -1233,6 +1248,24 @@ import("./arena.js")
         player.position.x += velX * dt;
         player.position.z += velZ * dt;
 
+        // terreno: não entrar no mar nem subir penhascos
+        {
+          const px = player.position.x - velX * dt, pz = player.position.z - velZ * dt;
+          const nx = player.position.x, nz = player.position.z;
+          const h0 = TERRENO(px, pz);
+          const bloqueado = (x, z) => {
+            const h1 = TERRENO(x, z);
+            if (h1 < -1.2) return true;   // mar
+            const d = Math.hypot(x - px, z - pz);
+            return player.position.y - h0 < 0.6 && h1 - h0 > 1.2 * d + 0.03;   // penhasco
+          };
+          if (bloqueado(nx, nz)) {
+            if (!bloqueado(nx, pz)) { player.position.z = pz; velZ = 0; }
+            else if (!bloqueado(px, nz)) { player.position.x = px; velX = 0; }
+            else { player.position.x = px; player.position.z = pz; velX = 0; velZ = 0; }
+          }
+        }
+
         const vel = Math.hypot(velX, velZ);
         if (vel > 0.5) {
           const alvo = Math.atan2(-velX, -velZ);
@@ -1255,7 +1288,8 @@ import("./arena.js")
 
         // água e poças: mais lento (a menos que estejas numa ponte ou passadiço)
         fatorAgua = 1;
-        if (suporte < 0.15 && player.position.y < 0.3) {
+        if (TERRENO(player.position.x, player.position.z) < 0.25 && suporte <= TERRENO(player.position.x, player.position.z) + 0.05) {
+          fatorAgua = 0.5;
           for (const zona of ZONAS_AGUA) {
             if (Math.hypot(player.position.x - zona.x, player.position.z - zona.z) < zona.r) {
               fatorAgua = Math.min(fatorAgua, zona.f);
