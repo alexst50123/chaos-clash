@@ -35,12 +35,15 @@ const PRESETS = {
     relva1: 0x7cc24f, relva2: 0x5fae45, areia: 0xe6d6a3, fundo: 0x86a79a, rocha: 0x85878a, rochaClara: 0xa7a9ad, neve: 0xf2f4f7, lama: 0x5b6a3c,
     ceu: ['#4a9be0', '#9fd0f0', '#e6f3fa'], fog: 0xcfe6f3, fogPerto: 80, fogLonge: 330,
     hemi: [0xcfe8ff, 0x7a9a4a, 1.1], sol: [0xfff1d0, 2.4], agua: 0x3a9fd8, aguaOp: 0.78, caminho: 0xc9a66b, exposicao: 1.0,
+    det: { forest: 0, hex: 0, dun: 0, caminho: 0, terreno: 0 }, // 0 = liso, como antes
   },
   serio: {
     sat: { forest: 0.6, hex: 0.7, dun: 0.8 }, bri: { forest: 0.86, hex: 0.9, dun: 0.92 },
     relva1: 0x6b8a47, relva2: 0x536f3b, areia: 0xc9bb92, fundo: 0x6f8a82, rocha: 0x6c6e72, rochaClara: 0x8b8d92, neve: 0xdfe3e8, lama: 0x4c5636,
     ceu: ['#587b9c', '#a3b6c4', '#d6dde1'], fog: 0xbfc9cf, fogPerto: 60, fogLonge: 300,
     hemi: [0xb8c8d8, 0x5f6f48, 0.9], sol: [0xffdcb0, 2.3], agua: 0x2f6d84, aguaOp: 0.82, caminho: 0x9c8460, exposicao: 0.95,
+    // força do detalhe de textura: manchas e grão nas peças (0 = liso). Sobe para ter mais detalhe.
+    det: { forest: 1.8, hex: 1.3, dun: 1.2, caminho: 1.8, terreno: 1.0 },
   },
 };
 const S = PRESETS[ESTILO] || PRESETS.serio;
@@ -328,30 +331,60 @@ function gerarPlano(tam, topo) {
 const loader = new GLTFLoader();
 const cache = new Map();
 
-// baixa a saturação e o brilho das cores das peças (por pacote), conforme o ESTILO
+// Cor e detalhe das peças: baixa a saturação/brilho (ESTILO) e junta manchas e grão em 3D, para não ficar liso
+function injetar(m, { sat = 1, bri = 1, amp = 0, esc = [0.7, 2.6, 8] }) {
+  if (!m || (sat === 1 && bri === 1 && amp === 0)) return;
+  m.userData = m.userData || {};
+  if (m.userData.injetado) return;
+  m.userData.injetado = true;
+  const f = (v) => Number(v).toFixed(3);
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vec4 wpD = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          wpD = instanceMatrix * wpD;
+        #endif
+        vWP = (modelMatrix * wpD).xyz;`
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vWP;
+        float h31(vec3 p3) { p3 = fract(p3 * 0.1031); p3 += dot(p3, p3.zyx + 31.32); return fract((p3.x + p3.y) * p3.z); }
+        float vn3(vec3 x) {
+          vec3 i = floor(x), f = fract(x);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y),
+                     mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z);
+        }`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        {
+          float gr = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          diffuseColor.rgb = mix(vec3(gr), diffuseColor.rgb, ${f(sat)}) * ${f(bri)};
+          float nz = vn3(vWP * ${f(esc[0])}) * 0.5 + vn3(vWP * ${f(esc[1])}) * 0.3 + vn3(vWP * ${f(esc[2])}) * 0.2;
+          diffuseColor.rgb *= clamp(1.0 + ${f(amp)} * (nz - 0.5), 0.45, 1.6);
+        }`
+      );
+  };
+  m.customProgramCacheKey = () => `inj-${f(sat)}-${f(bri)}-${f(amp)}-${esc.join('_')}`;
+  m.needsUpdate = true;
+}
+
+const ESCALAS = { forest: [0.6, 2.3, 7], hex: [0.8, 3, 9], dun: [0.9, 3.5, 11], caminho: [1.5, 5, 14] };
 function gradear(url, obj) {
   const grupo = url.includes('/forest/') ? 'forest' : url.includes('/hexagon/') ? 'hex' : 'dun';
-  const sat = S.sat[grupo], bri = S.bri[grupo];
-  if (sat === 1 && bri === 1) return;
   obj.traverse((c) => {
     if (!c.isMesh) return;
     const mats = Array.isArray(c.material) ? c.material : [c.material];
-    for (const m of mats) {
-      if (!m) continue;
-      m.userData = m.userData || {};
-      if (m.userData.gradeado) continue;
-      m.userData.gradeado = true;
-      m.onBeforeCompile = (sh) => {
-        sh.fragmentShader = sh.fragmentShader.replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
-          { float g = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-            diffuseColor.rgb = mix(vec3(g), diffuseColor.rgb, ${sat.toFixed(3)}) * ${bri.toFixed(3)}; }`
-        );
-      };
-      m.customProgramCacheKey = () => `grade-${grupo}-${sat}-${bri}`;
-      m.needsUpdate = true;
-    }
+    for (const m of mats) injetar(m, { sat: S.sat[grupo], bri: S.bri[grupo], amp: S.det[grupo], esc: ESCALAS[grupo] });
   });
 }
 
@@ -531,10 +564,105 @@ const COR = {
   lama: new THREE.Color(S.lama),
 };
 
+// ---------- texturas de detalhe do chão (desenhadas por código; podem ser trocadas por fotos depois) ----------
+function ruidoPeriodico(r, periodo) {
+  const tab = new Float32Array(periodo * periodo).map(() => r());
+  return (u, v) => {
+    const x = u * periodo, y = v * periodo;
+    const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const i0 = ix % periodo, i1 = (ix + 1) % periodo, j0 = iy % periodo, j1 = (iy + 1) % periodo;
+    const a = tab[j0 * periodo + i0], b = tab[j0 * periodo + i1], c = tab[j1 * periodo + i0], d = tab[j1 * periodo + i1];
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  };
+}
+function gerarTexturas() {
+  const r = rng(SEED + 11), N = 512;
+  const clamp = (v) => Math.max(0, Math.min(1, v));
+  const fazer = (pix, desenhar) => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = N;
+    const cx = cv.getContext('2d');
+    const img = cx.createImageData(N, N);
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const v = Math.round(clamp(pix(x / N, y / N)) * 255), k = (y * N + x) * 4;
+        img.data[k] = img.data[k + 1] = img.data[k + 2] = v;
+        img.data[k + 3] = 255;
+      }
+    }
+    cx.putImageData(img, 0, 0);
+    if (desenhar) desenhar(cx);
+    const t = new THREE.CanvasTexture(cv);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    return t;
+  };
+  const n1 = ruidoPeriodico(r, 8), n2 = ruidoPeriodico(r, 24), n3 = ruidoPeriodico(r, 64), n4 = ruidoPeriodico(r, 160), n5 = ruidoPeriodico(r, 6);
+  const fbm3 = (u, v) => n1(u, v) * 0.45 + n2(u, v) * 0.35 + n3(u, v) * 0.2;
+  const grama = fazer(
+    (u, v) => 0.5 + (fbm3(u, v) - 0.5) * 0.9,
+    (cx) => {
+      for (let i = 0; i < 5200; i++) {
+        const x = r() * N, y = r() * N, ang = -Math.PI / 2 + (r() - 0.5) * 1.1, len = 5 + r() * 10;
+        const g = Math.floor(60 + r() * 150);
+        cx.strokeStyle = `rgba(${g},${g},${g},0.5)`;
+        cx.lineWidth = 1 + r();
+        for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) {
+          cx.beginPath();
+          cx.moveTo(x + dx, y + dy);
+          cx.lineTo(x + dx + Math.cos(ang) * len, y + dy + Math.sin(ang) * len);
+          cx.stroke();
+        }
+      }
+    }
+  );
+  const rocha = fazer((u, v) => {
+    const crack = Math.abs(n5(u, v) - 0.5) * 2;
+    const rachas = crack < 0.08 ? 0.38 * (1 - crack / 0.08) : 0;
+    return 0.5 + (fbm3(u, v) - 0.5) * 0.8 + (n4(u, v) - 0.5) * 0.25 - rachas;
+  });
+  const areia = fazer((u, v) => 0.5 + (n3(u, v) - 0.5) * 0.5 + (n4(u, v) - 0.5) * 0.3 + 0.1 * Math.sin(v * Math.PI * 2 * 24 + n2(u, v) * 7));
+  const lama = fazer((u, v) => 0.5 + (n2(u, v) - 0.5) * 1.1 + (n4(u, v) - 0.5) * 0.5);
+  return { grama, rocha, areia, lama };
+}
+
+function materialTerreno() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  if (!S.det.terreno) return m;
+  const T = gerarTexturas();
+  const forca = Number(S.det.terreno).toFixed(3);
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.tG = { value: T.grama };
+    sh.uniforms.tR = { value: T.rocha };
+    sh.uniforms.tA = { value: T.areia };
+    sh.uniforms.tL = { value: T.lama };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 pesos;\nvarying vec4 vPesos;\nvarying vec2 vXZ;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPesos = pesos;\nvXZ = position.xz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D tG;\nuniform sampler2D tR;\nuniform sampler2D tA;\nuniform sampler2D tL;\nvarying vec4 vPesos;\nvarying vec2 vXZ;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        {
+          vec3 dG = texture2D(tG, vXZ * 0.35).rgb * texture2D(tG, vXZ * 0.037 + vec2(0.31, 0.17)).rgb * 4.0;
+          vec3 dR = texture2D(tR, vXZ * 0.22).rgb * texture2D(tR, vXZ * 0.03 + vec2(0.11, 0.53)).rgb * 4.0;
+          vec3 dA = texture2D(tA, vXZ * 0.5).rgb * texture2D(tA, vXZ * 0.05 + vec2(0.7, 0.2)).rgb * 4.0;
+          vec3 dL = texture2D(tL, vXZ * 0.3).rgb * texture2D(tL, vXZ * 0.04 + vec2(0.4, 0.8)).rgb * 4.0;
+          vec3 det = vPesos.x * dG + vPesos.y * dR + vPesos.z * dA + vPesos.w * dL;
+          diffuseColor.rgb *= clamp(mix(vec3(1.0), det, ${forca}), 0.3, 1.8);
+        }`
+      );
+  };
+  m.customProgramCacheKey = () => 'terreno-detalhe-' + forca;
+  return m;
+}
+
 function criarTerreno() {
   const TAM = 700, N = 300;
   const half = TAM / 2, passo = TAM / N, W = N + 1;
-  const pos = new Float32Array(W * W * 3), cor = new Float32Array(W * W * 3), H = new Float32Array(W * W);
+  const pos = new Float32Array(W * W * 3), cor = new Float32Array(W * W * 3), pes = new Float32Array(W * W * 4), H = new Float32Array(W * W);
   for (let iz = 0; iz < W; iz++) {
     for (let ix = 0; ix < W; ix++) {
       const i = iz * W + ix, x = -half + ix * passo, z = -half + iz * passo;
@@ -550,13 +678,21 @@ function criarTerreno() {
       const hz0 = H[Math.max(iz - 1, 0) * W + ix], hz1 = H[Math.min(iz + 1, N) * W + ix];
       const decl = Math.hypot(hx1 - hx0, hz1 - hz0) / (2 * passo);
       c.copy(COR.relva1).lerp(COR.relva2, vnoise(x * 0.05, z * 0.05));
-      if (Math.hypot(x - PANTANO.x, z - PANTANO.z) < PANTANO.r && h < 1.3) c.lerp(COR.lama, 0.85 * (1 - sm(0.6, 1.3, h)) + 0.15);
-      c.lerp(COR.areia, 1 - sm(0.15, 0.75, h)); // areia junto à água
+      const lama = Math.hypot(x - PANTANO.x, z - PANTANO.z) < PANTANO.r && h < 1.3 ? 0.85 * (1 - sm(0.6, 1.3, h)) + 0.15 : 0;
+      if (lama) c.lerp(COR.lama, lama);
+      const areia = 1 - sm(0.15, 0.75, h);
+      c.lerp(COR.areia, areia); // areia junto à água
       c.lerp(COR.fundo, sm(-0.1, -0.9, h)); // fundo do rio e do mar
+      const rocha = Math.max(sm(0.55, 1.0, decl), sm(12, 18, h) * 0.8);
       c.lerp(COR.rocha, sm(0.55, 1.0, decl)); // penhascos
       c.lerp(COR.rochaClara, sm(12, 18, h) * 0.8);
       c.lerp(COR.neve, sm(21, 24, h));
       cor[i * 3] = c.r; cor[i * 3 + 1] = c.g; cor[i * 3 + 2] = c.b;
+      // pesos de cada textura de detalhe: relva, rocha, areia, lama
+      let wR = rocha, wA = (1 - wR) * areia, wL = (1 - wR) * (1 - areia) * lama;
+      let wG = Math.max(0, 1 - wR - wA - wL);
+      const soma = wG + wR + wA + wL || 1;
+      pes[i * 4] = wG / soma; pes[i * 4 + 1] = wR / soma; pes[i * 4 + 2] = wA / soma; pes[i * 4 + 3] = wL / soma;
     }
   }
   const idx = new Uint32Array(N * N * 6);
@@ -571,9 +707,10 @@ function criarTerreno() {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(cor, 3));
+  geo.setAttribute('pesos', new THREE.BufferAttribute(pes, 4));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  const m = new THREE.Mesh(geo, materialTerreno());
   m.receiveShadow = true;
   m.castShadow = false;
   m.frustumCulled = false;
@@ -625,6 +762,7 @@ function ajustarLuzes(scene, sun) {
 
 // ===================== ESTRADAS E PONTES =====================
 const MAT_CAMINHO = new THREE.MeshStandardMaterial({ color: S.caminho, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+injetar(MAT_CAMINHO, { amp: S.det.caminho, esc: ESCALAS.caminho });
 function fita(g, amostras, w) {
   const n = amostras.length;
   const pos = new Float32Array(n * 2 * 3), idx = [];
