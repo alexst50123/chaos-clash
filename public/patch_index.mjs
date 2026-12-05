@@ -130,29 +130,41 @@ passo("Água mais lenta", () => {
   return true;
 });
 
-// 7) nomes das áreas no canto do ecrã
+// 7) nomes das áreas no canto do ecrã (versão 2: zonas maiores e aldeia fora do rio)
 passo("Nomes das áreas (Local:)", () => {
-  if (t.includes('nome: "Acampamento"')) return "ja";
+  if (t.includes("// áreas v2")) return "ja";
   const n = t.replace(
     /const AREAS = \[[\s\S]*?\];/,
-    `const AREAS = [
+    `const AREAS = [   // áreas v2
       { nome: "Ruínas",      x: 0,    z: 0,    r: 26 },
       { nome: "Plataformas", x: 58,   z: 0,    r: 20 },
-      { nome: "Aldeia",      x: 0,    z: 52,   r: 28 },
-      { nome: "Acampamento", x: -62,  z: -10,  r: 18 },
-      { nome: "Castelo",     x: 0,    z: -168, r: 36 },
-      { nome: "Masmorra",    x: -178, z: -58,  r: 22 },
-      { nome: "Mina",        x: -110, z: -160, r: 24 },
+      { nome: "Aldeia",      x: 0,    z: 152,  r: 46 },
+      { nome: "Acampamento", x: -62,  z: -10,  r: 20 },
+      { nome: "Castelo",     x: 0,    z: -185, r: 56 },
+      { nome: "Masmorra",    x: -170, z: -70,  r: 36 },
+      { nome: "Mina",        x: -110, z: -160, r: 28 },
       { nome: "Lago",        x: 150,  z: -115, r: 34 },
       { nome: "Pântano",     x: -140, z: 110,  r: 36 },
       { nome: "Montanha",    x: 130,  z: 120,  r: 46 },
     ];`
   );
   if (n === t) return false;
-  t = n.replace(
-    'let nome = "Campo aberto";',
-    'let nome = TERRENO(px, pz) < 0.2 ? "Rio" : (Math.hypot(px, pz) > 118 ? "Floresta" : "Prado central");'
-  );
+  t = n;
+  if (!t.includes('TERRENO(px, pz) < 0.2 ? "Rio"')) {
+    t = t.replace(
+      'let nome = "Campo aberto";',
+      'let nome = TERRENO(px, pz) < 0.2 ? "Rio" : (Math.hypot(px, pz) > 118 ? "Floresta" : "Prado central");'
+    );
+  }
+  return true;
+});
+
+// 8) sol mais baixo (sombras mais compridas, ambiente mais sério)
+passo("Sol mais baixo", () => {
+  if (t.includes("new THREE.Vector3(34, 22, 12)")) return "ja";
+  const n = t.replace(/const SOL_OFFSET = new THREE\.Vector3\([^)]*\);/, "const SOL_OFFSET = new THREE.Vector3(34, 22, 12);");
+  if (n === t) return false;
+  t = n;
   return true;
 });
 

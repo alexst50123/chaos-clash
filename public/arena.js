@@ -25,6 +25,26 @@ const RAIO_JOGO = 285; // limite onde o jogador pode andar (o index.html usa o m
 const DIST_VISTA = 290; // a que distância da câmara se desenham árvores, rochas e erva
 const CHUNK = 80; // tamanho dos blocos de vegetação (para só desenhar o que está perto)
 
+// ===================== ESTILO VISUAL =====================
+// 'serio' = cores mais baixas e escuras, luz mais fria.  'cartoon' = como estava antes.
+// Para comparar, muda a palavra aqui em baixo e recarrega o jogo.
+const ESTILO = 'serio';
+const PRESETS = {
+  cartoon: {
+    sat: { forest: 1, hex: 1, dun: 1 }, bri: { forest: 1, hex: 1, dun: 1 }, // cor das peças (1 = original)
+    relva1: 0x7cc24f, relva2: 0x5fae45, areia: 0xe6d6a3, fundo: 0x86a79a, rocha: 0x85878a, rochaClara: 0xa7a9ad, neve: 0xf2f4f7, lama: 0x5b6a3c,
+    ceu: ['#4a9be0', '#9fd0f0', '#e6f3fa'], fog: 0xcfe6f3, fogPerto: 80, fogLonge: 330,
+    hemi: [0xcfe8ff, 0x7a9a4a, 1.1], sol: [0xfff1d0, 2.4], agua: 0x3a9fd8, aguaOp: 0.78, caminho: 0xc9a66b, exposicao: 1.0,
+  },
+  serio: {
+    sat: { forest: 0.6, hex: 0.7, dun: 0.8 }, bri: { forest: 0.86, hex: 0.9, dun: 0.92 },
+    relva1: 0x6b8a47, relva2: 0x536f3b, areia: 0xc9bb92, fundo: 0x6f8a82, rocha: 0x6c6e72, rochaClara: 0x8b8d92, neve: 0xdfe3e8, lama: 0x4c5636,
+    ceu: ['#587b9c', '#a3b6c4', '#d6dde1'], fog: 0xbfc9cf, fogPerto: 60, fogLonge: 300,
+    hemi: [0xb8c8d8, 0x5f6f48, 0.9], sol: [0xffdcb0, 2.3], agua: 0x2f6d84, aguaOp: 0.82, caminho: 0x9c8460, exposicao: 0.95,
+  },
+};
+const S = PRESETS[ESTILO] || PRESETS.serio;
+
 // ===================== DADOS PARTILHADOS =====================
 const colisores = []; // { tipo:"caixa", x0,x1,z0,z1, top }  ou  { tipo:"cil", x,z,r, top }  (top = altura absoluta)
 const zonasAgua = []; // a água agora vem do próprio terreno; fica vazio
@@ -72,11 +92,11 @@ const MONTANHA = { x: 130, z: 120, s: 34, A: 24 };
 const ZONAS = {
   ruinas: { nome: 'Ruínas', x: 0, z: 0, r: 24, mix: 16 },
   plataformas: { nome: 'Plataformas', x: 58, z: 0, r: 20, mix: 12 },
-  aldeia: { nome: 'Aldeia', x: 0, z: 52, r: 26, mix: 14 },
-  acampamento: { nome: 'Acampamento', x: -62, z: -10, r: 16, mix: 12 },
-  castelo: { nome: 'Castelo', x: 0, z: -168, r: 34, mix: 16 },
-  masmorra: { nome: 'Masmorra', x: -178, z: -58, r: 20, mix: 12 },
-  mina: { nome: 'Mina', x: -110, z: -160, r: 20, mix: 14 },
+  aldeia: { nome: 'Aldeia', x: 0, z: 152, r: 36, mix: 16 },
+  acampamento: { nome: 'Acampamento', x: -62, z: -10, r: 18, mix: 12 },
+  castelo: { nome: 'Castelo', x: 0, z: -185, r: 44, mix: 18 },
+  masmorra: { nome: 'Masmorra', x: -170, z: -70, r: 32, mix: 14 },
+  mina: { nome: 'Mina', x: -110, z: -160, r: 26, mix: 14 },
 };
 const ZKEYS = Object.keys(ZONAS);
 
@@ -145,11 +165,11 @@ function rng(seed) {
 
 // pontos por onde passa cada estrada (curvas suaves). Os troços retos junto ao rio alinham com as pontes.
 const CAMINHOS = [
-  { w: 3.4, pts: [[0, 14], [0, 43]] }, // praça central -> aldeia
-  { w: 3.4, pts: [[0, -14], [0, -60], [0, -85], [0, -115], [3, -135], [0, -150]] }, // -> castelo (norte)
-  { w: 3.4, pts: [[0, 61], [0, 78], [0, 102], [0, 150], [-3, 200], [0, 250]] }, // aldeia -> porto (sul)
+  { w: 3.4, pts: [[0, 14], [0, 60], [0, 78], [0, 102], [0, 126], [0, 139]] }, // praça central -> aldeia (norte da praça)
+  { w: 3.4, pts: [[0, -14], [0, -60], [0, -85], [0, -115], [3, -135], [0, -158]] }, // -> castelo (portão a sul)
+  { w: 3.4, pts: [[0, 165], [0, 200], [-3, 230], [0, 250]] }, // aldeia -> porto (sul)
   { w: 3.4, pts: [[14, 0], [45, 0], [58, 0], [90, 0], [120, 0], [132, -35], [140, -80], [134, -99]] }, // -> plataformas -> lago
-  { w: 3.4, pts: [[-14, 0], [-48, -6], [-72, 0], [-100, 0], [-140, -28], [-170, -38], [-176, -42]] }, // -> acampamento -> masmorra
+  { w: 3.4, pts: [[-14, 0], [-48, -6], [-72, 0], [-100, 0], [-135, -25], [-160, -40], [-168, -44]] }, // -> acampamento -> masmorra
   { w: 3.4, pts: [[10, 10], [50, 60], [90, 90], [118, 108], [130, 118]] }, // -> montanha
   { w: 3.4, pts: [[-10, 10], [-50, 60], [-95, 85], [-118, 102]] }, // -> pântano
   { w: 3.4, pts: [[-10, -10], [-50, -60], [-88, -100], [-106, -140]] }, // -> mina
@@ -307,13 +327,44 @@ function gerarPlano(tam, topo) {
 // ===================== CARREGAR E COLOCAR PEÇAS =====================
 const loader = new GLTFLoader();
 const cache = new Map();
+
+// baixa a saturação e o brilho das cores das peças (por pacote), conforme o ESTILO
+function gradear(url, obj) {
+  const grupo = url.includes('/forest/') ? 'forest' : url.includes('/hexagon/') ? 'hex' : 'dun';
+  const sat = S.sat[grupo], bri = S.bri[grupo];
+  if (sat === 1 && bri === 1) return;
+  obj.traverse((c) => {
+    if (!c.isMesh) return;
+    const mats = Array.isArray(c.material) ? c.material : [c.material];
+    for (const m of mats) {
+      if (!m) continue;
+      m.userData = m.userData || {};
+      if (m.userData.gradeado) continue;
+      m.userData.gradeado = true;
+      m.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          { float g = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+            diffuseColor.rgb = mix(vec3(g), diffuseColor.rgb, ${sat.toFixed(3)}) * ${bri.toFixed(3)}; }`
+        );
+      };
+      m.customProgramCacheKey = () => `grade-${grupo}-${sat}-${bri}`;
+      m.needsUpdate = true;
+    }
+  });
+}
+
 function load(url) {
   if (!cache.has(url)) {
     cache.set(
       url,
       loader
         .loadAsync(url)
-        .then((g) => g.scene)
+        .then((g) => {
+          gradear(url, g.scene);
+          return g.scene;
+        })
         .catch((err) => {
           console.warn('[arena] Falhou a carregar:', url, err);
           return new THREE.Group();
@@ -470,14 +521,14 @@ const safe = (nome, fn) => fn().catch((e) => console.warn(`[arena] "${nome}" fal
 
 // ===================== TERRENO, ÁGUA, CÉU, LUZ =====================
 const COR = {
-  relva1: new THREE.Color(0x7cc24f),
-  relva2: new THREE.Color(0x5fae45),
-  areia: new THREE.Color(0xe6d6a3),
-  fundo: new THREE.Color(0x86a79a),
-  rocha: new THREE.Color(0x85878a),
-  rochaClara: new THREE.Color(0xa7a9ad),
-  neve: new THREE.Color(0xf2f4f7),
-  lama: new THREE.Color(0x5b6a3c),
+  relva1: new THREE.Color(S.relva1),
+  relva2: new THREE.Color(S.relva2),
+  areia: new THREE.Color(S.areia),
+  fundo: new THREE.Color(S.fundo),
+  rocha: new THREE.Color(S.rocha),
+  rochaClara: new THREE.Color(S.rochaClara),
+  neve: new THREE.Color(S.neve),
+  lama: new THREE.Color(S.lama),
 };
 
 function criarTerreno() {
@@ -532,7 +583,7 @@ function criarTerreno() {
 function criarAgua() {
   const m = new THREE.Mesh(
     new THREE.CircleGeometry(1500, 64),
-    new THREE.MeshStandardMaterial({ color: 0x3a9fd8, transparent: true, opacity: 0.78, roughness: 0.25, depthWrite: false })
+    new THREE.MeshStandardMaterial({ color: S.agua, transparent: true, opacity: S.aguaOp, roughness: 0.25, depthWrite: false })
   );
   m.rotation.x = -Math.PI / 2;
   m.position.y = NIVEL_MAR;
@@ -546,9 +597,9 @@ function texturaCeu() {
   c.width = 2; c.height = 256;
   const x = c.getContext('2d');
   const g = x.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, '#4a9be0');
-  g.addColorStop(0.55, '#9fd0f0');
-  g.addColorStop(1, '#e6f3fa');
+  g.addColorStop(0, S.ceu[0]);
+  g.addColorStop(0.55, S.ceu[1]);
+  g.addColorStop(1, S.ceu[2]);
   x.fillStyle = g;
   x.fillRect(0, 0, 2, 256);
   const t = new THREE.CanvasTexture(c);
@@ -559,21 +610,21 @@ function texturaCeu() {
 function ajustarLuzes(scene, sun) {
   scene.traverse((o) => {
     if (o.isHemisphereLight) {
-      o.color.set(0xcfe8ff); o.groundColor.set(0x7a9a4a); o.intensity = 1.1;
+      o.color.set(S.hemi[0]); o.groundColor.set(S.hemi[1]); o.intensity = S.hemi[2];
     } else if (o.isDirectionalLight && o !== sun) {
       o.intensity = 0.25;
     }
   });
   if (sun) {
-    sun.color.set(0xfff1d0);
-    sun.intensity = 2.4;
+    sun.color.set(S.sol[0]);
+    sun.intensity = S.sol[1];
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.06;
   }
 }
 
 // ===================== ESTRADAS E PONTES =====================
-const MAT_CAMINHO = new THREE.MeshStandardMaterial({ color: 0xc9a66b, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const MAT_CAMINHO = new THREE.MeshStandardMaterial({ color: S.caminho, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 function fita(g, amostras, w) {
   const n = amostras.length;
   const pos = new Float32Array(n * 2 * 3), idx = [];
@@ -636,10 +687,10 @@ function blocoZ(o, x, z, w, d, h) {
   colisores.push({ tipo: 'caixa', x0: o.cx + x - w / 2, x1: o.cx + x + w / 2, z0: o.cz + z - d / 2, z1: o.cz + z + d / 2, top: o.Y + h });
 }
 
-// fila de paredes entre dois pontos (só na horizontal ou na vertical)
-function muralhaZ(o, r, x1, z1, x2, z2, { h = 4, esp = 1, pecas = ['wall'] } = {}) {
+// fila de paredes entre dois pontos (só na horizontal ou na vertical); esc = tamanho das peças (1 = normal)
+function muralhaZ(o, r, x1, z1, x2, z2, { h = 4, esp = 1, esc = 1, pecas = ['wall'] } = {}) {
   const len = Math.hypot(x2 - x1, z2 - z1);
-  const n = Math.max(1, Math.round(len / 4));
+  const n = Math.max(1, Math.round(len / (4 * esc)));
   const seg = len / n, dx = (x2 - x1) / len, dz = (z2 - z1) / len, ry = Math.atan2(-dz, dx);
   for (let i = 0; i < n; i++) {
     const t = (i + 0.5) * seg;
@@ -649,8 +700,8 @@ function muralhaZ(o, r, x1, z1, x2, z2, { h = 4, esp = 1, pecas = ['wall'] } = {
 }
 
 function candeeiroZ(o, x, z) {
-  P(o, `${DUN}pillar.gltf`, x, 0, z, { sx: 0.28, sz: 0.28, sy: 0.85, solid: 'cil', r: 0.3 });
-  P(o, `${DUN}torch_lit.gltf`, x, 3.8, z, { s: 1.8, cast: false });
+  P(o, `${DUN}pillar.gltf`, x, 0, z, { sx: 0.32, sz: 0.32, sy: 1.1, solid: 'cil', r: 0.35 });
+  P(o, `${DUN}torch_lit.gltf`, x, 4.8, z, { s: 2.2, cast: false });
 }
 
 // casas e torres do Hexagon na cor pedida; se essa pasta não existir, usa a azul
@@ -723,53 +774,54 @@ async function zonaPlataformas(g) {
 async function zonaAldeia(g) {
   const o = zonaO(g, 'aldeia'), r = rng(SEED + 3);
   const cells = [];
-  for (let ix = -8; ix <= 8; ix += 4) for (let iz = -8; iz <= 8; iz += 4) if (Math.hypot(ix, iz) <= 9) cells.push({ x: ix, z: iz });
+  for (let ix = -12; ix <= 12; ix += 4) for (let iz = -12; iz <= 12; iz += 4) if (Math.hypot(ix, iz) <= 13) cells.push({ x: ix, z: iz });
   o.jobs.push(pisosZ(o, cells, r, 0.25));
-  edif(o, 'well', 'blue', 0, 0, { s: 3.6, solid: 'cil', r: 1.3 });
-  const casa = (ox, oz, nome, cor, esc) => {
+  edif(o, 'well', 'blue', 0, 0, { w: 4.5, solid: 'cil', r: 2 });
+  // casas grandes (largura em unidades do jogo), viradas para a praça
+  const casa = (ox, oz, nome, cor, w) => {
     const ang = Math.round(Math.atan2(-ox, -oz) / (Math.PI / 2)) * (Math.PI / 2) + FRENTE_HEX;
-    edif(o, nome, cor, ox, oz, { ry: ang, s: esc });
+    edif(o, nome, cor, ox, oz, { ry: ang, w });
   };
-  casa(-13, -6, 'home_A', 'red', 5);
-  casa(13, -6, 'home_B', 'green', 4.5);
-  casa(-15, 7, 'tavern', 'yellow', 4.2);
-  casa(15, 7, 'market', 'blue', 4.2);
-  casa(-6, 14, 'blacksmith', 'red', 4.5);
-  casa(6, 14, 'home_A', 'yellow', 5);
-  casa(-13, -17, 'church', 'blue', 4.6);
-  casa(14, -17, 'windmill', 'green', 4);
-  for (const [x, z] of [[-5, 4], [5, 4]]) P(o, `${DUN}table_long.gltf`, x, 0, z, { ry: Math.PI / 2, s: 1.1, solid: 'box' });
-  for (const [x, z] of [[-3, -5], [4, -6], [-8, 3]]) P(o, `${DUN}keg.gltf`, x, 0, z, { s: 0.7, solid: 'cil', r: 0.6 });
-  for (const sx of [-7, 7]) for (const sz of [-7, 7]) candeeiroZ(o, sx, sz);
+  casa(-26, -10, 'home_A', 'red', 9);
+  casa(26, -10, 'home_B', 'green', 9);
+  casa(-28, 12, 'tavern', 'yellow', 11);
+  casa(28, 12, 'market', 'blue', 13);
+  casa(-12, 26, 'blacksmith', 'red', 9);
+  casa(12, 26, 'home_A', 'yellow', 9);
+  casa(-24, -30, 'church', 'blue', 11);
+  casa(26, -30, 'windmill', 'green', 9);
+  for (const [x, z] of [[-7, 6], [7, 6]]) P(o, `${DUN}table_long.gltf`, x, 0, z, { ry: Math.PI / 2, s: 1.5, solid: 'box' });
+  for (const [x, z] of [[-4, -8], [6, -9], [-11, 4], [11, 4]]) P(o, `${DUN}keg.gltf`, x, 0, z, { s: 0.9, solid: 'cil', r: 0.8 });
+  for (const sx of [-11, 11]) for (const sz of [-11, 11]) candeeiroZ(o, sx, sz);
   await Promise.all(o.jobs);
 }
 
 async function zonaCastelo(g) {
   const o = zonaO(g, 'castelo'), r = rng(SEED + 4);
-  const op = { h: 6, esp: 1.5, pecas: ['wall', 'wall', 'wall_cracked', 'wall_window_closed'] };
+  const op = { h: 8, esp: 2, esc: 2, pecas: ['wall', 'wall', 'wall_cracked', 'wall_window_closed'] };
   const cells = [];
-  for (let ix = -20; ix <= 20; ix += 4) for (let iz = -16; iz <= 16; iz += 4) cells.push({ x: ix, z: iz, grande: true });
+  for (let ix = -28; ix <= 28; ix += 4) for (let iz = -20; iz <= 20; iz += 4) cells.push({ x: ix, z: iz, grande: true });
   o.jobs.push(pisosZ(o, cells, r, 0));
-  muralhaZ(o, r, -22.5, -17.5, 22.5, -17.5, op);
-  muralhaZ(o, r, -22.5, 17.5, -7.5, 17.5, op); // o portão fica a sul, entre as duas torres
-  muralhaZ(o, r, 7.5, 17.5, 22.5, 17.5, op);
-  muralhaZ(o, r, -22.5, -17.5, -22.5, 17.5, op);
-  muralhaZ(o, r, 22.5, -17.5, 22.5, 17.5, op);
-  for (const sx of [-22.5, 22.5]) for (const sz of [-17.5, 17.5]) edif(o, 'tower_A', 'blue', sx, sz, { s: 6, ry: FRENTE_HEX, solid: 'cil', r: 3 });
-  for (const sx of [-5.2, 5.2]) edif(o, 'tower_B', 'blue', sx, 17.5, { s: 4.5, ry: FRENTE_HEX });
-  edif(o, 'castle', 'blue', 0, -7.5, { s: 4.5, ry: FRENTE_HEX });
-  edif(o, 'barracks', 'red', -14, 5, { s: 4.5, ry: FRENTE_HEX });
-  edif(o, 'archeryrange', 'green', 14, 5, { s: 4.5, ry: FRENTE_HEX });
-  for (const sx of [-12, 12]) edif(o, 'tower_catapult', 'blue', sx, -13, { s: 4, ry: FRENTE_HEX });
-  for (const [x, z] of [[-10, 9], [10, 11], [11, -4], [-9, -2]]) P(o, `${DUN}trunk_large_A.gltf`, x, 0, z, { ry: Math.floor(r() * 4) * (Math.PI / 2), solid: 'box' });
-  candeeiroZ(o, -3, 22);
-  candeeiroZ(o, 3, 22);
+  muralhaZ(o, r, -32, -24, 32, -24, op);
+  muralhaZ(o, r, -32, 24, -6, 24, op); // o portão (12 de largura) fica a sul, entre as duas torres
+  muralhaZ(o, r, 6, 24, 32, 24, op);
+  muralhaZ(o, r, -32, -24, -32, 24, op);
+  muralhaZ(o, r, 32, -24, 32, 24, op);
+  for (const sx of [-32, 32]) for (const sz of [-24, 24]) edif(o, 'tower_A', 'blue', sx, sz, { w: 9, ry: FRENTE_HEX, solid: 'cil', r: 4.2 });
+  for (const sx of [-9.5, 9.5]) edif(o, 'tower_B', 'blue', sx, 24, { w: 7, ry: FRENTE_HEX });
+  edif(o, 'castle', 'blue', 0, -11, { w: 17, ry: FRENTE_HEX });
+  edif(o, 'barracks', 'red', -21, 4, { w: 13, ry: FRENTE_HEX });
+  edif(o, 'archeryrange', 'green', 21, 4, { w: 13, ry: FRENTE_HEX });
+  for (const sx of [-19, 19]) edif(o, 'tower_catapult', 'blue', sx, -19, { w: 9, ry: FRENTE_HEX });
+  for (const [x, z] of [[-12, 12], [12, 14], [14, -4], [-14, -2]]) P(o, `${DUN}trunk_large_A.gltf`, x, 0, z, { ry: Math.floor(r() * 4) * (Math.PI / 2), s: 1.4, solid: 'box' });
+  candeeiroZ(o, -5, 30);
+  candeeiroZ(o, 5, 30);
   await Promise.all(o.jobs);
 }
 
 async function zonaMasmorra(g) {
   const o = zonaO(g, 'masmorra'), r = rng(SEED + 6);
-  const cols = 6, rows = 6, cel = 4;
+  const cols = 10, rows = 10, cel = 4;
   const meio = Math.floor(cols / 2);
   const vis = Array.from({ length: rows }, () => Array(cols).fill(false));
   const hor = Array.from({ length: rows + 1 }, () => Array(cols).fill(true));
@@ -793,7 +845,7 @@ async function zonaMasmorra(g) {
     pilha.push([nr, nc]);
   }
   hor[rows][meio] = false; // entrada a sul
-  for (let k = 0; k < 6; k++) hor[1 + Math.floor(r() * (rows - 1))][Math.floor(r() * cols)] = false; // atalhos
+  for (let k = 0; k < 14; k++) hor[1 + Math.floor(r() * (rows - 1))][Math.floor(r() * cols)] = false; // atalhos
   const x0 = -(cols * cel) / 2, z0 = -(rows * cel) / 2;
   const cells = [];
   for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) cells.push({ x: x0 + (j + 0.5) * cel, z: z0 + (i + 0.5) * cel, grande: true });
@@ -815,36 +867,35 @@ async function zonaMasmorra(g) {
 
 async function zonaAcampamento(g) {
   const o = zonaO(g, 'acampamento');
-  for (const [x, z, ry] of [[-9, -7, 0.3], [-3, -9.5, 0.1], [4, -9.5, -0.1], [10, -7, -0.3]]) prop(o, 'tent', x, z, { ry, h: 3.4 });
-  for (const z of [-6, 0, 6]) prop(o, 'target', 11, z, { ry: -Math.PI / 2, h: 2.6, solid: 'cil' });
-  for (const z of [3, 7]) prop(o, 'weaponrack', -8, z, { h: 2.2 });
-  prop(o, 'barrel', -4, 6, { h: 1.3, solid: 'cil' });
-  prop(o, 'crate_A_big', -2, 7, { h: 1.4 });
-  prop(o, 'crate_B_small', -3.2, 8.2, { h: 0.9 });
-  prop(o, 'wheelbarrow', 2, 6, { h: 1.3 });
-  prop(o, 'sack', 3.5, 7, { h: 0.9, solid: 'cil' });
-  prop(o, 'flag_blue', -12, 0, { h: 5, solid: 'cil' });
-  prop(o, 'flag_red', 13, -11, { h: 5, solid: 'cil' });
-  // fogueira ao centro, com bancos
-  P(o, `${DUN}torch_lit.gltf`, 0, 0, 0, { s: 2.4, cast: false });
-  for (const [x, z] of [[-2.4, 0], [2.4, 0], [0, 2.4], [0, -2.4]]) P(o, `${DUN}stool.gltf`, x, 0, z, { s: 1.1, solid: 'cil', r: 0.5 });
+  for (const [x, z, ry] of [[-11, -8, 0.3], [-3, -11, 0.1], [5, -11, -0.1], [12, -8, -0.3]]) prop(o, 'tent', x, z, { ry, h: 4.6 });
+  for (const z of [-7, 0, 7]) prop(o, 'target', 13, z, { ry: -Math.PI / 2, h: 3.2, solid: 'cil' });
+  for (const z of [3, 8]) prop(o, 'weaponrack', -10, z, { h: 2.8 });
+  prop(o, 'barrel', -5, 7, { h: 1.6, solid: 'cil' });
+  prop(o, 'crate_A_big', -2.5, 8.5, { h: 1.8 });
+  prop(o, 'crate_B_small', -4, 10, { h: 1.2 });
+  prop(o, 'wheelbarrow', 2.5, 7.5, { h: 1.7 });
+  prop(o, 'sack', 4.5, 8.5, { h: 1.2, solid: 'cil' });
+  prop(o, 'flag_blue', -14, 0, { h: 6.5, solid: 'cil' });
+  prop(o, 'flag_red', 15, -13, { h: 6.5, solid: 'cil' });
+  P(o, `${DUN}torch_lit.gltf`, 0, 0, 0, { s: 3, cast: false });
+  for (const [x, z] of [[-3, 0], [3, 0], [0, 3], [0, -3]]) P(o, `${DUN}stool.gltf`, x, 0, z, { s: 1.4, solid: 'cil', r: 0.65 });
   await Promise.all(o.jobs);
 }
 
 async function zonaMina(g) {
   const o = zonaO(g, 'mina');
-  edif(o, 'mine', 'blue', 0, -6, { w: 9 });
-  edif(o, 'lumbermill', 'green', -12, 4, { w: 8 });
-  prop(o, 'resource_stone', 6, 2, { h: 1.6 });
-  prop(o, 'resource_stone', 8.5, -1, { h: 1.6 });
-  prop(o, 'resource_lumber', -8, 9, { h: 1.6 });
-  prop(o, 'resource_lumber', -5, 10, { h: 1.6 });
-  prop(o, 'wheelbarrow', 4, 4, { h: 1.3 });
-  prop(o, 'pallet', 9, 6, { h: 0.5 });
-  prop(o, 'crate_A_big', 6, 7, { h: 1.4 });
-  prop(o, 'barrel', 2, 8, { h: 1.3, solid: 'cil' });
-  prop(o, 'ladder', -4, -2, { h: 3 });
-  for (const [x, z, ry] of [[12, -6, 0], [-14, -8, Math.PI / 2]]) P(o, `${DUN}rubble_large.gltf`, x, 0, z, { ry, solid: 'box' });
+  edif(o, 'mine', 'blue', 0, -8, { w: 14 });
+  edif(o, 'lumbermill', 'green', -17, 5, { w: 13 });
+  prop(o, 'resource_stone', 8, 3, { h: 2.2 });
+  prop(o, 'resource_stone', 11.5, -1, { h: 2.2 });
+  prop(o, 'resource_lumber', -11, 12, { h: 2.2 });
+  prop(o, 'resource_lumber', -7, 13, { h: 2.2 });
+  prop(o, 'wheelbarrow', 5, 6, { h: 1.7 });
+  prop(o, 'pallet', 12, 8, { h: 0.7 });
+  prop(o, 'crate_A_big', 8, 9, { h: 1.8 });
+  prop(o, 'barrel', 3, 11, { h: 1.6, solid: 'cil' });
+  prop(o, 'ladder', -5, -3, { h: 4 });
+  for (const [x, z, ry] of [[16, -8, 0], [-20, -10, Math.PI / 2]]) P(o, `${DUN}rubble_large.gltf`, x, 0, z, { ry, s: 1.3, solid: 'box' });
   await Promise.all(o.jobs);
 }
 
@@ -932,14 +983,14 @@ export async function buildArena({ scene, renderer, camera, sun }) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = S.exposicao;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   if (camera && camera.far < 800) {
     camera.far = 800;
     camera.updateProjectionMatrix();
   }
   scene.background = texturaCeu();
-  scene.fog = new THREE.Fog(0xcfe6f3, 80, 330);
+  scene.fog = new THREE.Fog(S.fog, S.fogPerto, S.fogLonge);
   ajustarLuzes(scene, sun);
 
   const raiz = new THREE.Group();
