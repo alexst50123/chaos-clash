@@ -43,7 +43,7 @@ const PRESETS = {
     ceu: ['#587b9c', '#a3b6c4', '#d6dde1'], fog: 0xbfc9cf, fogPerto: 60, fogLonge: 300,
     hemi: [0xb8c8d8, 0x5f6f48, 0.9], sol: [0xffdcb0, 2.3], agua: 0x2f6d84, aguaOp: 0.82, caminho: 0x9c8460, exposicao: 0.95,
     // força do detalhe de textura: manchas e grão nas peças (0 = liso). Sobe para ter mais detalhe.
-    det: { forest: 1.8, hex: 1.3, dun: 1.2, caminho: 1.8, terreno: 1.0 },
+    det: { forest: 1.8, hex: 1.3, dun: 1.2, caminho: 1.8, terreno: 0.55 },
   },
 };
 const S = PRESETS[ESTILO] || PRESETS.serio;
