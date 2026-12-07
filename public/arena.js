@@ -16,6 +16,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const BASE = '/models'; // se os teus personagens usam outro caminho, muda aqui
 const DUN = `${BASE}/dungeon/`;
 const FOR = `${BASE}/forest/`;
+const ROCKS_URL = `${BASE}/rocks/scene.gltf`; // pacote de rochas estilizadas (scene.gltf + scene.bin + textures/)
 const NATU = `${BASE}/nature/`; // pacote Quaternius (pinheiros, rochas, erva): copia a pasta glTF do MegaKit para aqui
 const HEXN = `${BASE}/hexagon/decoration/nature/`;
 const HEXP = `${BASE}/hexagon/decoration/props/`; // tendas, alvos, barris... (copia esta pasta)
@@ -33,35 +34,36 @@ const ESTILO = 'floresta';
 const QUALIDADE = 'media';
 const PRESETS = {
   cartoon: {
-    sat: { forest: 1, hex: 1, dun: 1, nat: 1 }, bri: { forest: 1, hex: 1, dun: 1, nat: 1 }, // cor das peças (1 = original)
+    sat: { forest: 1, hex: 1, dun: 1, nat: 1, roc: 1 }, bri: { forest: 1, hex: 1, dun: 1, nat: 1, roc: 1 }, // cor das peças (1 = original)
     relva1: 0x7cc24f, relva2: 0x5fae45, areia: 0xe6d6a3, fundo: 0x86a79a, rocha: 0x85878a, rochaClara: 0xa7a9ad, neve: 0xf2f4f7, lama: 0x5b6a3c,
     ceu: ['#4a9be0', '#9fd0f0', '#e6f3fa'], fog: 0xcfe6f3, fogPerto: 80, fogLonge: 330,
     hemi: [0xcfe8ff, 0x7a9a4a, 1.1], sol: [0xfff1d0, 2.4], agua: 0x3a9fd8, aguaOp: 0.78, caminho: 0xc9a66b, exposicao: 1.0,
-    det: { forest: 0, hex: 0, dun: 0, nat: 0, caminho: 0, terreno: 0 }, // 0 = liso, como antes
+    det: { forest: 0, hex: 0, dun: 0, nat: 0, roc: 0, caminho: 0, terreno: 0 }, // 0 = liso, como antes
   },
   serio: {
-    sat: { forest: 0.6, hex: 0.7, dun: 0.8, nat: 0.8 }, bri: { forest: 0.86, hex: 0.9, dun: 0.92, nat: 0.9 },
+    sat: { forest: 0.6, hex: 0.7, dun: 0.8, nat: 0.8, roc: 0.8 }, bri: { forest: 0.86, hex: 0.9, dun: 0.92, nat: 0.9, roc: 0.9 },
     relva1: 0x6b8a47, relva2: 0x536f3b, areia: 0xc9bb92, fundo: 0x6f8a82, rocha: 0x6c6e72, rochaClara: 0x8b8d92, neve: 0xdfe3e8, lama: 0x4c5636,
     ceu: ['#587b9c', '#a3b6c4', '#d6dde1'], fog: 0xbfc9cf, fogPerto: 60, fogLonge: 300,
     hemi: [0xb8c8d8, 0x5f6f48, 0.9], sol: [0xffdcb0, 2.3], agua: 0x2f6d84, aguaOp: 0.82, caminho: 0x9c8460, exposicao: 0.95,
-    det: { forest: 1.8, hex: 1.3, dun: 1.2, nat: 0.6, caminho: 1.8, terreno: 0.55 },
+    det: { forest: 1.8, hex: 1.3, dun: 1.2, nat: 0.6, roc: 0.8, caminho: 1.8, terreno: 0.55 },
   },
   floresta: {
-    sat: { forest: 0.8, hex: 0.8, dun: 0.85, nat: 0.95 }, bri: { forest: 0.9, hex: 0.92, dun: 0.94, nat: 0.95 },
+    sat: { forest: 0.8, hex: 0.8, dun: 0.85, nat: 0.95, roc: 0.9 }, bri: { forest: 0.9, hex: 0.92, dun: 0.94, nat: 0.95, roc: 0.95 },
     relva1: 0x4d8a2a, relva2: 0x3b6e22, areia: 0xb9ad8a, fundo: 0x5f7d78, rocha: 0x77797d, rochaClara: 0x9a9ca0, neve: 0xdde2e6, lama: 0x45502f,
     ceu: ['#6d8697', '#a3b3bc', '#c7d0d5'], fog: 0xa4b4bb, fogPerto: 35, fogLonge: 250,
     hemi: [0xa9c0cc, 0x4a6038, 0.95], sol: [0xfff0d6, 2.1], agua: 0x2d6b80, aguaOp: 0.82, caminho: 0x8f7a58, exposicao: 0.95,
     // força do detalhe de textura: manchas e grão nas peças e no chão (0 = liso)
-    det: { forest: 1.2, hex: 1.0, dun: 1.0, nat: 0.5, caminho: 1.6, terreno: 0.55 },
+    det: { forest: 1.2, hex: 1.0, dun: 1.0, nat: 0.5, roc: 0.6, caminho: 1.6, terreno: 0.55 },
   },
 };
 const S = PRESETS[ESTILO] || PRESETS.floresta;
 
 // o que muda com a qualidade: nº de árvores, distâncias de desenho (em unidades) e quantidade de erva à volta da câmara
 const QUALS = {
-  alta: { arvores: 3000, near: 110, det: 140, grama: { raio: 44, celula: 14, curta: 220, larga: 70, alta: 44 } },
-  media: { arvores: 2600, near: 75, det: 100, grama: { raio: 32, celula: 14, curta: 160, larga: 50, alta: 30 } },
-  baixa: { arvores: 1800, near: 45, det: 70, grama: { raio: 22, celula: 14, curta: 90, larga: 28, alta: 16 } },
+  // grama.vista = até onde a erva é densa; grama.vistaRala = até onde existe erva (mais espaçada); dens = tufos por unidade quadrada
+  alta: { arvores: 3000, near: 110, det: 140, grama: { vista: 55, vistaRala: 120, dens: 0.75 } },
+  media: { arvores: 2600, near: 75, det: 100, grama: { vista: 40, vistaRala: 95, dens: 0.55 } },
+  baixa: { arvores: 1800, near: 45, det: 70, grama: { vista: 26, vistaRala: 65, dens: 0.35 } },
 };
 const QUAL = QUALS[QUALIDADE] || QUALS.media;
 
@@ -424,9 +426,9 @@ function injetar(m, { sat = 1, bri = 1, amp = 0, esc = [0.7, 2.6, 8] }) {
   m.needsUpdate = true;
 }
 
-const ESCALAS = { forest: [0.6, 2.3, 7], hex: [0.8, 3, 9], dun: [0.9, 3.5, 11], nat: [0.5, 2, 6], caminho: [1.5, 5, 14] };
+const ESCALAS = { forest: [0.6, 2.3, 7], hex: [0.8, 3, 9], dun: [0.9, 3.5, 11], nat: [0.5, 2, 6], roc: [0.5, 2, 6], caminho: [1.5, 5, 14] };
 function gradear(url, obj) {
-  const grupo = url.startsWith(NATU) ? 'nat' : url.includes('/hexagon/') ? 'hex' : url.includes('/forest/') ? 'forest' : 'dun';
+  const grupo = url.startsWith(NATU) ? 'nat' : url.startsWith(`${BASE}/rocks/`) ? 'roc' : url.includes('/hexagon/') ? 'hex' : url.includes('/forest/') ? 'forest' : 'dun';
   obj.traverse((c) => {
     if (!c.isMesh) return;
     const mats = Array.isArray(c.material) ? c.material : [c.material];
@@ -547,7 +549,7 @@ async function scatter(url, items, { cast = false, receive = true } = {}) {
 
 // vegetação em blocos (chunks): só se desenha o que está perto da câmara.
 // tipo: 'all' (sempre, até DIST_VISTA), 'near' (modelos detalhados, só perto), 'far' (versão leve, só longe), 'det' (pequenos detalhes)
-const chunksLod = { all: [], near: [], far: [], det: [] };
+const chunksLod = { all: [], near: [], far: [], det: [], gd: [], gr: [] };
 async function scatterChunks(raiz, planoPorUrl, tipo) {
   const chunks = new Map();
   await Promise.all(
@@ -1184,9 +1186,42 @@ const KK_ARBUSTOS = ['Bush_1_A', 'Bush_2_A', 'Bush_3_A', 'Bush_4_B', 'Bush_4_E']
 const natUrl = (n) => `${NATU}${n}.gltf`;
 const kkUrl = (n) => `${FOR}${n}_Color1.gltf`;
 
+// pacote de rochas estilizadas: vem numa só cena com várias rochas; separo cada uma como modelo independente
+async function registarPedras() {
+  const cena = await load(ROCKS_URL);
+  cena.updateMatrixWorld(true);
+  const meshes = [];
+  cena.traverse((c) => c.isMesh && meshes.push(c));
+  const lista = [];
+  meshes.forEach((m, i) => {
+    const g = new THREE.Group();
+    const c = m.clone();
+    m.matrixWorld.decompose(c.position, c.quaternion, c.scale);
+    g.add(c);
+    g.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(g);
+    if (box.isEmpty()) return;
+    const ctr = box.getCenter(new THREE.Vector3());
+    c.position.x -= ctr.x; // fica centrada e com a base no chão
+    c.position.z -= ctr.z;
+    c.position.y -= box.min.y;
+    g.updateMatrixWorld(true);
+    const key = `${ROCKS_URL}#${i}`;
+    cache.set(key, Promise.resolve(g));
+    boundsCache.delete(key);
+    const idx = m.geometry && m.geometry.index;
+    lista.push({ key, tris: idx ? idx.count / 3 : 300 });
+  });
+  return lista;
+}
+
 async function vegetacao(g) {
   const natOk = !(await bounds(natUrl('Pine_1'))).isEmpty();
   if (!natOk) console.warn('[arena] Não encontrei a pasta models/nature (pacote Quaternius): uso só as peças KayKit.');
+  const pedras = await registarPedras(); // vazio se a pasta models/rocks não existir
+  const pedrasTodas = pedras.map((p) => p.key);
+  const pedrasGrandes = pedras.filter((p) => p.tris >= 200).map((p) => p.key);
+  if (!pedras.length) console.warn('[arena] Não encontrei models/rocks/scene.gltf: uso as rochas do outro pacote.');
   const plano = gerarPlano();
   colisores.push(...plano.cols);
   const r = rng(SEED + 12);
@@ -1195,6 +1230,7 @@ async function vegetacao(g) {
   const urls = [
     ...[...NAT_ARV.pinho, ...NAT_ARV.comum, ...NAT_MORTAS, ...NAT_ROCHAS, ...NAT_ARBUSTOS, ...NAT_FETOS, ...NAT_FLORES, ...NAT_COGU].map(natUrl),
     ...[...KK_ARV.pinho, ...KK_ARV.comum, ...KK_MORTAS, ...KK_ROCHAS, ...KK_ARBUSTOS].map(kkUrl),
+    ...pedrasTodas,
   ];
   const B = {};
   await Promise.all(urls.map(async (u) => (B[u] = await bounds(u))));
@@ -1221,8 +1257,14 @@ async function vegetacao(g) {
     add(tudo, u, a, a.alt / alt(u));
   }
   for (const a of plano.rochas) {
-    const u = natOk ? natUrl(pick(NAT_ROCHAS)) : kkUrl(pick(KK_ROCHAS));
-    add(tudo, u, a, a.w / larg(u));
+    if (pedras.length) {
+      const lista = a.w >= 5 && pedrasGrandes.length ? pedrasGrandes : pedrasTodas;
+      const u = pick(lista);
+      add(tudo, u, a, Math.min(a.w / larg(u), (1.5 * a.w) / alt(u)));
+    } else {
+      const u = natOk ? natUrl(pick(NAT_ROCHAS)) : kkUrl(pick(KK_ROCHAS));
+      add(tudo, u, a, a.w / larg(u));
+    }
   }
   for (const a of plano.arbustos) {
     const u = natOk ? natUrl(pick(NAT_ARBUSTOS)) : kkUrl(pick(KK_ARBUSTOS));
@@ -1237,18 +1279,17 @@ async function vegetacao(g) {
   return natOk;
 }
 
-// ---------- erva densa à volta da câmara (vai sendo criada e apagada enquanto andas) ----------
-const GR_UNI = { uCam: { value: new THREE.Vector2() }, uR: { value: QUAL.grama.raio }, uT: { value: 0 } };
-// a erva encolhe junto ao limite de desenho (não "aparece de repente") e baloiça com o vento
-function encolher(m) {
+// ---------- erva fixa por todo o terreno ----------
+// Dois níveis: erva densa perto da câmara e erva mais espaçada (tufos maiores) mais longe. Não aparece nem desaparece com o movimento
+// a não ser por distância, e já não encolhe nem cresce.
+const GR_UNI = { uT: { value: 0 } };
+function ventoRelva(m) {
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh) => {
     if (prev) prev(sh);
-    sh.uniforms.uCam = GR_UNI.uCam;
-    sh.uniforms.uR = GR_UNI.uR;
     sh.uniforms.uT = GR_UNI.uT;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec2 uCam;\nuniform float uR;\nuniform float uT;')
+      .replace('#include <common>', '#include <common>\nuniform float uT;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -1259,31 +1300,28 @@ function encolher(m) {
           #else
             org = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
           #endif
-          float kk = 1.0 - smoothstep(uR * 0.72, uR, distance(org.xz, uCam));
-          float vento = sin(uT * 1.7 + org.x * 0.45 + org.z * 0.37) * 0.07 * transformed.y;
-          transformed.x += vento;
-          transformed.y *= kk;
+          transformed.x += sin(uT * 1.7 + org.x * 0.45 + org.z * 0.37) * 0.07 * transformed.y;
         }`
       );
   };
   const chave = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
-  m.customProgramCacheKey = () => chave + '-encolher';
+  m.customProgramCacheKey = () => chave + '-vento';
   m.needsUpdate = true;
 }
 
-async function relvaInicial(raiz) {
+const CG = 32; // tamanho dos blocos de erva
+async function relvaFixa(raiz) {
   const natOk = !(await bounds(natUrl('Grass_Common_Short'))).isEmpty();
-  const Gq = QUAL.grama;
   const tipos = natOk
     ? [
-        { url: natUrl('Grass_Common_Short'), n: Gq.curta, h: [0.55, 0.85] },
-        { url: natUrl('Grass_Wispy_Short'), n: Gq.larga, h: [0.6, 0.9] },
-        { url: natUrl('Grass_Common_Tall'), n: Gq.alta, h: [0.6, 0.95] },
+        { url: natUrl('Grass_Common_Short'), peso: 0.68, h: [0.6, 0.9] },
+        { url: natUrl('Grass_Wispy_Short'), peso: 0.2, h: [0.65, 0.95] },
+        { url: natUrl('Grass_Common_Tall'), peso: 0.12, h: [0.65, 1.0] },
       ]
     : [
-        { url: kkUrl('Grass_1_A'), n: Gq.curta, h: [0.7, 1.1] },
-        { url: kkUrl('Grass_2_A'), n: Gq.larga, h: [0.7, 1.1] },
-        { url: kkUrl('Grass_1_C'), n: Gq.alta, h: [0.7, 1.1] },
+        { url: kkUrl('Grass_1_A'), peso: 0.68, h: [0.7, 1.1] },
+        { url: kkUrl('Grass_2_A'), peso: 0.2, h: [0.7, 1.1] },
+        { url: kkUrl('Grass_1_C'), peso: 0.12, h: [0.7, 1.1] },
       ];
   for (const t of tipos) {
     const src = await load(t.url);
@@ -1291,69 +1329,67 @@ async function relvaInicial(raiz) {
     t.meshes = [];
     src.traverse((c) => c.isMesh && t.meshes.push(c));
     t.alt = (await bounds(t.url)).max.y || 1;
-    for (const mesh of t.meshes) for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) encolher(m);
+    for (const mesh of t.meshes) for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) ventoRelva(m);
   }
-  const C = Gq.celula, R = Gq.raio;
-  const celulas = new Map();
+  const Gq = QUAL.grama;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
-
-  const construir = (i, j) => {
+  const montar = (itens, t) => {
     const g2 = new THREE.Group();
-    for (let k = 0; k < tipos.length; k++) {
-      const t = tipos[k];
-      if (!t.meshes.length) continue;
-      const rr = rng(((i * 73856093) ^ (j * 19349663) ^ (k * 83492791) ^ SEED) >>> 0);
-      const itens = [];
-      for (let a = 0; a < t.n * 1.4 && itens.length < t.n; a++) {
-        const x = i * C + rr() * C, z = j * C + rr() * C, ry = rr() * 6.283, hh = t.h[0] + rr() * (t.h[1] - t.h[0]);
-        const h = alturaTerreno(x, z);
-        if (h < 0.55 || pesoGrama(x, z) < 0.55 || naEstrada(x, z) || emZona(x, z)) continue;
-        itens.push({ x, y: h - 0.03, z, s: hh / t.alt, ry });
-      }
-      if (!itens.length) continue;
-      for (const mesh of t.meshes) {
-        const im = new THREE.InstancedMesh(mesh.geometry, mesh.material, itens.length);
-        itens.forEach((it, n) => {
-          q.setFromEuler(e.set(0, it.ry, 0));
-          p.set(it.x, it.y, it.z);
-          sc.setScalar(it.s);
-          m4.compose(p, q, sc).multiply(mesh.matrixWorld);
-          im.setMatrixAt(n, m4);
-        });
-        im.castShadow = false;
-        im.receiveShadow = true;
-        g2.add(im);
-      }
+    for (const mesh of t.meshes) {
+      const im = new THREE.InstancedMesh(mesh.geometry, mesh.material, itens.length);
+      itens.forEach((it, n) => {
+        q.setFromEuler(e.set(0, it.ry, 0));
+        p.set(it.x, it.y, it.z);
+        sc.setScalar(it.s);
+        m4.compose(p, q, sc).multiply(mesh.matrixWorld);
+        im.setMatrixAt(n, m4);
+      });
+      im.castShadow = false;
+      im.receiveShadow = true;
+      if (im.computeBoundingSphere) im.computeBoundingSphere();
+      g2.add(im);
     }
-    raiz.add(g2);
-    celulas.set(i + ',' + j, g2);
+    return g2;
   };
-
-  return {
-    natOk,
-    atualizar(cx, cz, dt) {
-      GR_UNI.uCam.value.set(cx, cz);
-      GR_UNI.uT.value += dt;
-      const ci = Math.floor(cx / C), cj = Math.floor(cz / C), n = Math.ceil(R / C) + 1;
-      const faltam = [];
-      for (let i = ci - n; i <= ci + n; i++) {
-        for (let j = cj - n; j <= cj + n; j++) {
-          const d = Math.hypot((i + 0.5) * C - cx, (j + 0.5) * C - cz);
-          if (d < R + C * 0.7 && !celulas.has(i + ',' + j)) faltam.push([d, i, j]);
+  const N = Math.ceil(300 / CG);
+  for (let i = -N; i < N; i++) {
+    for (let j = -N; j < N; j++) {
+      const cx = (i + 0.5) * CG, cz = (j + 0.5) * CG;
+      if (Math.hypot(cx, cz) > 285 + CG) continue;
+      const denso = new THREE.Group(), ralo = new THREE.Group();
+      denso.userData.cx = ralo.userData.cx = cx;
+      denso.userData.cz = ralo.userData.cz = cz;
+      let temDenso = false, temRalo = false;
+      tipos.forEach((t, k) => {
+        if (!t.meshes.length) return;
+        const rr = rng(((i * 73856093) ^ (j * 19349663) ^ (k * 83492791) ^ SEED) >>> 0);
+        const tentativas = Math.ceil((Gq.dens * CG * CG * t.peso) / 0.45);
+        const itens = [];
+        for (let a = 0; a < tentativas; a++) {
+          const x = i * CG + rr() * CG, z = j * CG + rr() * CG, ry = rr() * 6.283, hh = t.h[0] + rr() * (t.h[1] - t.h[0]), pr = rr();
+          const h = alturaTerreno(x, z);
+          if (h < 0.55 || naEstrada(x, z) || emZona(x, z)) continue;
+          // prados abertos (dentro do rio) ficam cheios; na floresta há clareiras com erva e zonas sem
+          const r0 = Math.hypot(x, z);
+          const prado = r0 < 112 ? 1 : 0.15 + 0.85 * sm(0.46, 0.58, fbm(x * 1.4 + 21, z * 1.4 - 8));
+          if (pr > pesoGrama(x, z) * prado) continue;
+          itens.push({ x, y: h - 0.03, z, s: hh / t.alt, ry });
         }
-      }
-      faltam.sort((a, b) => a[0] - b[0]);
-      for (let k = 0; k < Math.min(3, faltam.length); k++) construir(faltam[k][1], faltam[k][2]);
-      for (const [chv, g2] of celulas) {
-        const [i, j] = chv.split(',').map(Number);
-        if (Math.hypot((i + 0.5) * C - cx, (j + 0.5) * C - cz) > R + C * 2) {
-          g2.children.forEach((im) => im.dispose && im.dispose());
-          raiz.remove(g2);
-          celulas.delete(chv);
+        if (!itens.length) return;
+        denso.add(montar(itens, t));
+        temDenso = true;
+        // a versão "rala" aproveita 1 em cada 4 tufos, mais pequenos mas maiores
+        const rala = itens.filter((_, n) => n % 4 === 0).map((it) => ({ ...it, s: it.s * 1.6 }));
+        if (rala.length) {
+          ralo.add(montar(rala, t));
+          temRalo = true;
         }
-      }
-    },
-  };
+      });
+      if (temDenso) { raiz.add(denso); chunksLod.gd.push(denso); }
+      if (temRalo) { raiz.add(ralo); chunksLod.gr.push(ralo); }
+    }
+  }
+  return { natOk };
 }
 
 const nuvens = [];
@@ -1393,7 +1429,6 @@ export async function buildArena({ scene, renderer, camera, sun }) {
   raiz.add(criarAgua());
   for (const e of ESTRADAS) fita(raiz, e.amostras, e.w);
 
-  let relva = null;
   await Promise.all([
     safe('Pontes', () => pontes(raiz)),
     safe('Ruínas', () => zonaRuinas(raiz)),
@@ -1407,7 +1442,7 @@ export async function buildArena({ scene, renderer, camera, sun }) {
     safe('Pântano', () => zonaPantano(raiz)),
     safe('Montanha', () => zonaMontanha(raiz)),
     safe('Vegetação', () => vegetacao(raiz)),
-    safe('Relva', async () => { relva = await relvaInicial(raiz); }),
+    safe('Relva', () => relvaFixa(raiz)),
     safe('Nuvens', () => nuvensCeu(raiz)),
   ]);
 
@@ -1430,7 +1465,13 @@ export async function buildArena({ scene, renderer, camera, sun }) {
       grp.visible = d >= QUAL.near + folga && d < DIST_VISTA + folga;
     }
     for (const grp of chunksLod.det) grp.visible = dist(grp) < QUAL.det + folga;
-    if (relva) relva.atualizar(cx, cz, dt);
+    const G = QUAL.grama, meia = CG * 0.75;
+    for (const grp of chunksLod.gd) grp.visible = dist(grp) < G.vista + meia;
+    for (const grp of chunksLod.gr) {
+      const d = dist(grp);
+      grp.visible = d >= G.vista + meia && d < G.vistaRala + meia;
+    }
+    GR_UNI.uT.value += dt;
   };
   requestAnimationFrame(anim);
 
