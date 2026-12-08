@@ -168,6 +168,15 @@ passo("Sol mais baixo", () => {
   return true;
 });
 
+// 9) o ângulo do sol passa a vir do arena.js (cada estilo tem o seu)
+passo("Sol definido pelo estilo", () => {
+  if (t.includes("SOL_OFFSET.copy(a.solOffset)")) return "ja";
+  const m = "TERRENO = a.alturaTerreno;";
+  if (!t.includes(m)) return false;
+  t = t.replace(m, m + "\n        if (a.solOffset) SOL_OFFSET.copy(a.solOffset);   // ângulo do sol do estilo escolhido");
+  return true;
+});
+
 fs.writeFileSync(ficheiro, t);
 console.log("\nResultado (" + ficheiro + "):");
 for (const [n, r] of resultado) console.log((r === "NÃO ENCONTRADO" || r.startsWith("ERRO") ? "  ✗ " : "  ✓ ") + n + " — " + r);

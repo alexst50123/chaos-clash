@@ -28,8 +28,8 @@ const DIST_VISTA = 290; // a que distância da câmara se desenham árvores, roc
 const CHUNK = 80; // tamanho dos blocos de vegetação (para só desenhar o que está perto)
 
 // ===================== ESTILO VISUAL E QUALIDADE =====================
-// ESTILO: 'floresta' (neblina fria e verdes escuros, perto da tua referência), 'serio' ou 'cartoon'
-const ESTILO = 'floresta';
+// ESTILO: 'anime' (céu azul, verdes vivos), 'floresta' (neblina fria), 'serio' ou 'cartoon'
+const ESTILO = 'anime';
 // QUALIDADE: 'alta', 'media' ou 'baixa'. Se o jogo ficar pesado, põe 'baixa'.
 const QUALIDADE = 'media';
 const PRESETS = {
@@ -39,6 +39,7 @@ const PRESETS = {
     ceu: ['#4a9be0', '#9fd0f0', '#e6f3fa'], fog: 0xcfe6f3, fogPerto: 80, fogLonge: 330,
     hemi: [0xcfe8ff, 0x7a9a4a, 1.1], sol: [0xfff1d0, 2.4], agua: 0x3a9fd8, aguaOp: 0.78, caminho: 0xc9a66b, exposicao: 1.0,
     det: { forest: 0, hex: 0, dun: 0, nat: 0, roc: 0, caminho: 0, terreno: 0 }, // 0 = liso, como antes
+    tom: {}, ceuAnime: false, nuvens: true, solOffset: [20, 30, 10], pinhoLimiar: [0.62, 0.4], altComum: [8, 13], arbustos: 650, flores: 260,
   },
   serio: {
     sat: { forest: 0.6, hex: 0.7, dun: 0.8, nat: 0.8, roc: 0.8 }, bri: { forest: 0.86, hex: 0.9, dun: 0.92, nat: 0.9, roc: 0.9 },
@@ -46,6 +47,7 @@ const PRESETS = {
     ceu: ['#587b9c', '#a3b6c4', '#d6dde1'], fog: 0xbfc9cf, fogPerto: 60, fogLonge: 300,
     hemi: [0xb8c8d8, 0x5f6f48, 0.9], sol: [0xffdcb0, 2.3], agua: 0x2f6d84, aguaOp: 0.82, caminho: 0x9c8460, exposicao: 0.95,
     det: { forest: 1.8, hex: 1.3, dun: 1.2, nat: 0.6, roc: 0.8, caminho: 1.8, terreno: 0.55 },
+    tom: {}, ceuAnime: false, nuvens: true, solOffset: [34, 22, 12], pinhoLimiar: [0.62, 0.4], altComum: [8, 13], arbustos: 650, flores: 260,
   },
   floresta: {
     sat: { forest: 0.8, hex: 0.8, dun: 0.85, nat: 0.95, roc: 0.9 }, bri: { forest: 0.9, hex: 0.92, dun: 0.94, nat: 0.95, roc: 0.95 },
@@ -54,9 +56,22 @@ const PRESETS = {
     hemi: [0xa9c0cc, 0x4a6038, 0.95], sol: [0xfff0d6, 2.1], agua: 0x2d6b80, aguaOp: 0.82, caminho: 0x8f7a58, exposicao: 0.95,
     // força do detalhe de textura: manchas e grão nas peças e no chão (0 = liso)
     det: { forest: 1.2, hex: 1.0, dun: 1.0, nat: 0.5, roc: 0.6, caminho: 1.6, terreno: 0.55 },
+    tom: {}, ceuAnime: false, nuvens: true, solOffset: [34, 22, 12], pinhoLimiar: [0.62, 0.4], altComum: [8, 13], arbustos: 650, flores: 260,
+  },
+  // 'anime': céu azul com nuvens, verdes vivos, árvores de copa redonda, flores amarelas, caminhos laranja (como a tua última referência)
+  anime: {
+    sat: { forest: 1.05, hex: 1.0, dun: 1.0, nat: 1.12, roc: 1.0 }, bri: { forest: 1.05, hex: 1.02, dun: 1.0, nat: 1.06, roc: 1.04 },
+    relva1: 0x86cf45, relva2: 0x5fb23a, areia: 0xe9d9a6, fundo: 0x79b3b8, rocha: 0x8f8a82, rochaClara: 0xb3ada3, neve: 0xf4f6f8, lama: 0x5b6f37,
+    ceu: ['#2f86e0', '#6fbdf2', '#cfeaff'], fog: 0xcfe8fb, fogPerto: 120, fogLonge: 480,
+    hemi: [0xdcefff, 0x8bbd50, 1.2], sol: [0xfff2d2, 2.7], agua: 0x38b6d6, aguaOp: 0.72, caminho: 0xc57d3c, exposicao: 1.05,
+    det: { forest: 0.6, hex: 0.6, dun: 0.6, nat: 0.25, roc: 0.4, caminho: 1.2, terreno: 0.45 },
+    tom: { roc: [1.1, 0.98, 0.86] }, // rochas num tom mais quente
+    ceuAnime: true, nuvens: false, solOffset: [26, 34, 14],
+    pinhoLimiar: [0.8, 0.72], // quanto maior, menos pinheiros e mais árvores de folha larga
+    altComum: [9, 15], arbustos: 1100, flores: 700,
   },
 };
-const S = PRESETS[ESTILO] || PRESETS.floresta;
+const S = PRESETS[ESTILO] || PRESETS.anime;
 
 // o que muda com a qualidade: nº de árvores, distâncias de desenho (em unidades) e quantidade de erva à volta da câmara
 const QUALS = {
@@ -292,8 +307,8 @@ function gerarPlano() {
     const h = alturaTerreno(x, z);
     if (h < 0.6 || !livre(x, z, 1)) continue;
     const pn = fbm(x * 1.7 + 9, z * 1.7 - 4);
-    const pinho = Math.hypot(x, z) < 82 ? pn > 0.62 : pn > 0.4;
-    const alt = pinho ? 11 + r() * 7 : 8 + r() * 5;
+    const pinho = Math.hypot(x, z) < 82 ? pn > S.pinhoLimiar[0] : pn > S.pinhoLimiar[1];
+    const alt = pinho ? 11 + r() * 7 : S.altComum[0] + r() * (S.altComum[1] - S.altComum[0]);
     out.arvores.push({ x, y: h - 0.15, z, alt, pinho, ry: r() * Math.PI * 2 });
     out.cols.push({ tipo: 'cil', x, z, r: Math.max(0.4, 0.035 * alt), top: h + 60 });
     n++;
@@ -355,7 +370,7 @@ function gerarPlano() {
     }
     return null;
   };
-  for (let n = 0; n < 650; n++) {
+  for (let n = 0; n < S.arbustos; n++) {
     const p = solo(258, 0.6);
     if (p) out.arbustos.push({ x: p[0], y: p[2] - 0.05, z: p[1], w: 1.6 + r() * 1.2, ry: r() * 6.283 });
   }
@@ -363,7 +378,7 @@ function gerarPlano() {
     const p = solo(250, 0.7);
     if (p) out.fetos.push({ x: p[0], y: p[2] - 0.05, z: p[1], w: 2.2 + r() * 2, ry: r() * 6.283 });
   }
-  for (let n = 0; n < 260; n++) {
+  for (let n = 0; n < S.flores; n++) {
     const p = solo(140, 0.7);
     if (p) out.flores.push({ x: p[0], y: p[2] - 0.02, z: p[1], h: 0.8 + r() * 0.7, ry: r() * 6.283 });
   }
@@ -380,8 +395,8 @@ const loader = new GLTFLoader();
 const cache = new Map();
 
 // Cor e detalhe das peças: baixa a saturação/brilho (ESTILO) e junta manchas e grão em 3D, para não ficar liso
-function injetar(m, { sat = 1, bri = 1, amp = 0, esc = [0.7, 2.6, 8] }) {
-  if (!m || (sat === 1 && bri === 1 && amp === 0)) return;
+function injetar(m, { sat = 1, bri = 1, amp = 0, esc = [0.7, 2.6, 8], tom = [1, 1, 1] }) {
+  if (!m || (sat === 1 && bri === 1 && amp === 0 && tom[0] === 1 && tom[1] === 1 && tom[2] === 1)) return;
   m.userData = m.userData || {};
   if (m.userData.injetado) return;
   m.userData.injetado = true;
@@ -416,13 +431,13 @@ function injetar(m, { sat = 1, bri = 1, amp = 0, esc = [0.7, 2.6, 8] }) {
         `#include <color_fragment>
         {
           float gr = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-          diffuseColor.rgb = mix(vec3(gr), diffuseColor.rgb, ${f(sat)}) * ${f(bri)};
+          diffuseColor.rgb = mix(vec3(gr), diffuseColor.rgb, ${f(sat)}) * ${f(bri)} * vec3(${f(tom[0])}, ${f(tom[1])}, ${f(tom[2])});
           float nz = vn3(vWP * ${f(esc[0])}) * 0.5 + vn3(vWP * ${f(esc[1])}) * 0.3 + vn3(vWP * ${f(esc[2])}) * 0.2;
           diffuseColor.rgb *= clamp(1.0 + ${f(amp)} * (nz - 0.5), 0.45, 1.6);
         }`
       );
   };
-  m.customProgramCacheKey = () => `inj-${f(sat)}-${f(bri)}-${f(amp)}-${esc.join('_')}`;
+  m.customProgramCacheKey = () => `inj-${f(sat)}-${f(bri)}-${f(amp)}-${esc.join('_')}-${tom.join('_')}`;
   m.needsUpdate = true;
 }
 
@@ -432,7 +447,7 @@ function gradear(url, obj) {
   obj.traverse((c) => {
     if (!c.isMesh) return;
     const mats = Array.isArray(c.material) ? c.material : [c.material];
-    for (const m of mats) injetar(m, { sat: S.sat[grupo], bri: S.bri[grupo], amp: S.det[grupo], esc: ESCALAS[grupo] });
+    for (const m of mats) injetar(m, { sat: S.sat[grupo], bri: S.bri[grupo], amp: S.det[grupo], esc: ESCALAS[grupo], tom: (S.tom && S.tom[grupo]) || [1, 1, 1] });
   });
 }
 
@@ -825,6 +840,50 @@ function texturaCeu() {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+// céu com nuvens pintadas, numa cúpula que acompanha a câmara
+function criarCeuAnime() {
+  const W = 2048, H = 1024;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, S.ceu[0]);
+  g.addColorStop(0.3, S.ceu[0]);
+  g.addColorStop(0.46, S.ceu[1]);
+  g.addColorStop(0.5, S.ceu[2]);
+  g.addColorStop(1, S.ceu[2]);
+  x.fillStyle = g;
+  x.fillRect(0, 0, W, H);
+  const r = rng(SEED + 31);
+  const bola = (px, py, rad, alfa, cor) => {
+    for (const dx of [-W, 0, W]) {
+      const gr = x.createRadialGradient(px + dx, py, 0, px + dx, py, rad);
+      gr.addColorStop(0, `rgba(${cor},${alfa})`);
+      gr.addColorStop(0.6, `rgba(${cor},${alfa * 0.55})`);
+      gr.addColorStop(1, `rgba(${cor},0)`);
+      x.fillStyle = gr;
+      x.beginPath();
+      x.arc(px + dx, py, rad, 0, Math.PI * 2);
+      x.fill();
+    }
+  };
+  for (let i = 0; i < 46; i++) {
+    const cx = r() * W, cy = H * (0.2 + r() * 0.26), larg = 160 + r() * 360;
+    const n = 7 + Math.floor(r() * 8);
+    for (let k = 0; k < n; k++) bola(cx + (r() - 0.5) * larg, cy + (r() - 0.35) * larg * 0.16, 36 + r() * 70, 0.5, '168,196,228'); // sombra azulada em baixo
+    for (let k = 0; k < n; k++) bola(cx + (r() - 0.5) * larg, cy + (r() - 0.6) * larg * 0.16, 34 + r() * 66, 0.85, '255,255,255'); // topo branco
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(
+    new THREE.SphereGeometry(700, 40, 20),
+    new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false })
+  );
+  m.frustumCulled = false;
+  m.renderOrder = -1;
+  return m;
 }
 
 function ajustarLuzes(scene, sun) {
@@ -1310,6 +1369,9 @@ function ventoRelva(m) {
 }
 
 const CG = 32; // tamanho dos blocos de erva
+// flor simples: dois quadrados em cruz, achatados
+const GEO_FLOR = new THREE.CircleGeometry(0.13, 7);
+const MAT_FLOR = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide });
 async function relvaFixa(raiz) {
   const natOk = !(await bounds(natUrl('Grass_Common_Short'))).isEmpty();
   const tipos = natOk
@@ -1385,6 +1447,35 @@ async function relvaFixa(raiz) {
           temRalo = true;
         }
       });
+      // flores amarelas e laranja por cima da erva, em manchas
+      {
+        const rf = rng(((i * 92837111) ^ (j * 689287499) ^ SEED) >>> 0);
+        const fl = [];
+        for (let a = 0; a < 0.28 * CG * CG; a++) {
+          const x = i * CG + rf() * CG, z = j * CG + rf() * CG, c0 = rf(), alt = rf(), ry = rf() * 6.283, tilt = (rf() - 0.5) * 0.9, esc = 0.8 + rf() * 0.7;
+          const h = alturaTerreno(x, z);
+          if (h < 0.6 || naEstrada(x, z) || emZona(x, z) || pesoGrama(x, z) < 0.6) continue;
+          if (rf() > sm(0.52, 0.68, fbm(x * 2.2 + 5, z * 2.2 + 11))) continue;
+          fl.push({ x, y: h + 0.3 + alt * 0.5, z, c0, ry, tilt, esc });
+        }
+        if (fl.length) {
+          const im = new THREE.InstancedMesh(GEO_FLOR, MAT_FLOR, fl.length);
+          const cor = new THREE.Color();
+          fl.forEach((f, n) => {
+            q.setFromEuler(e.set(f.tilt, f.ry, f.tilt * 0.6));
+            p.set(f.x, f.y, f.z);
+            sc.setScalar(f.esc);
+            m4.compose(p, q, sc);
+            im.setMatrixAt(n, m4);
+            cor.setHex(f.c0 < 0.6 ? 0xffc21f : f.c0 < 0.88 ? 0xff8f1f : 0xfff1cf);
+            im.setColorAt(n, cor);
+          });
+          im.castShadow = false;
+          im.receiveShadow = false;
+          denso.add(im);
+          temDenso = true;
+        }
+      }
       if (temDenso) { raiz.add(denso); chunksLod.gd.push(denso); }
       if (temRalo) { raiz.add(ralo); chunksLod.gr.push(ralo); }
     }
@@ -1418,7 +1509,12 @@ export async function buildArena({ scene, renderer, camera, sun }) {
     camera.far = 800;
     camera.updateProjectionMatrix();
   }
-  scene.background = texturaCeu();
+  let domeCeu = null;
+  if (S.ceuAnime) {
+    domeCeu = criarCeuAnime();
+    scene.add(domeCeu);
+    scene.background = new THREE.Color(S.fog);
+  } else scene.background = texturaCeu();
   scene.fog = new THREE.Fog(S.fog, S.fogPerto, S.fogLonge);
   ajustarLuzes(scene, sun);
 
@@ -1443,7 +1539,7 @@ export async function buildArena({ scene, renderer, camera, sun }) {
     safe('Montanha', () => zonaMontanha(raiz)),
     safe('Vegetação', () => vegetacao(raiz)),
     safe('Relva', () => relvaFixa(raiz)),
-    safe('Nuvens', () => nuvensCeu(raiz)),
+    safe('Nuvens', async () => { if (S.nuvens) await nuvensCeu(raiz); }),
   ]);
 
   // a cada imagem: nuvens a andar e só se desenha a vegetação que está perto
@@ -1472,8 +1568,9 @@ export async function buildArena({ scene, renderer, camera, sun }) {
       grp.visible = d >= G.vista + meia && d < G.vistaRala + meia;
     }
     GR_UNI.uT.value += dt;
+    if (domeCeu) domeCeu.position.copy(camera.position);
   };
   requestAnimationFrame(anim);
 
-  return { raiz, colisores, zonasAgua, alturaTerreno, zonas: ZONAS, raio: RAIO_JOGO };
+  return { raiz, colisores, zonasAgua, alturaTerreno, zonas: ZONAS, raio: RAIO_JOGO, solOffset: new THREE.Vector3(S.solOffset[0], S.solOffset[1], S.solOffset[2]) };
 }
