@@ -16,6 +16,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const BASE = '/models'; // se os teus personagens usam outro caminho, muda aqui
 const DUN = `${BASE}/dungeon/`;
 const FOR = `${BASE}/forest/`;
+const TOWN = `${BASE}/town/`; // Stylized Medieval Town convertido (pasta town do zip)
 const ROCKS_URL = `${BASE}/rocks/scene.gltf`; // pacote de rochas estilizadas (scene.gltf + scene.bin + textures/)
 const NATU = `${BASE}/nature/`; // pacote Quaternius (pinheiros, rochas, erva): copia a pasta glTF do MegaKit para aqui
 const HEXN = `${BASE}/hexagon/decoration/nature/`;
@@ -34,37 +35,37 @@ const ESTILO = 'anime';
 const QUALIDADE = 'media';
 const PRESETS = {
   cartoon: {
-    sat: { forest: 1, hex: 1, dun: 1, nat: 1, roc: 1 }, bri: { forest: 1, hex: 1, dun: 1, nat: 1, roc: 1 }, // cor das peças (1 = original)
+    sat: { forest: 1, hex: 1, dun: 1, nat: 1, roc: 1, town: 1 }, bri: { forest: 1, hex: 1, dun: 1, nat: 1, roc: 1, town: 1 }, // cor das peças (1 = original)
     relva1: 0x7cc24f, relva2: 0x5fae45, areia: 0xe6d6a3, fundo: 0x86a79a, rocha: 0x85878a, rochaClara: 0xa7a9ad, neve: 0xf2f4f7, lama: 0x5b6a3c,
     ceu: ['#4a9be0', '#9fd0f0', '#e6f3fa'], fog: 0xcfe6f3, fogPerto: 80, fogLonge: 330,
     hemi: [0xcfe8ff, 0x7a9a4a, 1.1], sol: [0xfff1d0, 2.4], agua: 0x3a9fd8, aguaOp: 0.78, caminho: 0xc9a66b, exposicao: 1.0,
-    det: { forest: 0, hex: 0, dun: 0, nat: 0, roc: 0, caminho: 0, terreno: 0 }, // 0 = liso, como antes
+    det: { forest: 0, hex: 0, dun: 0, nat: 0, roc: 0, town: 0, caminho: 0, terreno: 0 }, // 0 = liso, como antes
     tom: {}, ceuAnime: false, nuvens: true, solOffset: [20, 30, 10], pinhoLimiar: [0.62, 0.4], altComum: [8, 13], arbustos: 650, flores: 260,
   },
   serio: {
-    sat: { forest: 0.6, hex: 0.7, dun: 0.8, nat: 0.8, roc: 0.8 }, bri: { forest: 0.86, hex: 0.9, dun: 0.92, nat: 0.9, roc: 0.9 },
+    sat: { forest: 0.6, hex: 0.7, dun: 0.8, nat: 0.8, roc: 0.8, town: 0.85 }, bri: { forest: 0.86, hex: 0.9, dun: 0.92, nat: 0.9, roc: 0.9, town: 0.92 },
     relva1: 0x6b8a47, relva2: 0x536f3b, areia: 0xc9bb92, fundo: 0x6f8a82, rocha: 0x6c6e72, rochaClara: 0x8b8d92, neve: 0xdfe3e8, lama: 0x4c5636,
     ceu: ['#587b9c', '#a3b6c4', '#d6dde1'], fog: 0xbfc9cf, fogPerto: 60, fogLonge: 300,
     hemi: [0xb8c8d8, 0x5f6f48, 0.9], sol: [0xffdcb0, 2.3], agua: 0x2f6d84, aguaOp: 0.82, caminho: 0x9c8460, exposicao: 0.95,
-    det: { forest: 1.8, hex: 1.3, dun: 1.2, nat: 0.6, roc: 0.8, caminho: 1.8, terreno: 0.55 },
+    det: { forest: 1.8, hex: 1.3, dun: 1.2, nat: 0.6, roc: 0.8, town: 0.5, caminho: 1.8, terreno: 0.55 },
     tom: {}, ceuAnime: false, nuvens: true, solOffset: [34, 22, 12], pinhoLimiar: [0.62, 0.4], altComum: [8, 13], arbustos: 650, flores: 260,
   },
   floresta: {
-    sat: { forest: 0.8, hex: 0.8, dun: 0.85, nat: 0.95, roc: 0.9 }, bri: { forest: 0.9, hex: 0.92, dun: 0.94, nat: 0.95, roc: 0.95 },
+    sat: { forest: 0.8, hex: 0.8, dun: 0.85, nat: 0.95, roc: 0.9, town: 0.9 }, bri: { forest: 0.9, hex: 0.92, dun: 0.94, nat: 0.95, roc: 0.95, town: 0.95 },
     relva1: 0x4d8a2a, relva2: 0x3b6e22, areia: 0xb9ad8a, fundo: 0x5f7d78, rocha: 0x77797d, rochaClara: 0x9a9ca0, neve: 0xdde2e6, lama: 0x45502f,
     ceu: ['#6d8697', '#a3b3bc', '#c7d0d5'], fog: 0xa4b4bb, fogPerto: 35, fogLonge: 250,
     hemi: [0xa9c0cc, 0x4a6038, 0.95], sol: [0xfff0d6, 2.1], agua: 0x2d6b80, aguaOp: 0.82, caminho: 0x8f7a58, exposicao: 0.95,
     // força do detalhe de textura: manchas e grão nas peças e no chão (0 = liso)
-    det: { forest: 1.2, hex: 1.0, dun: 1.0, nat: 0.5, roc: 0.6, caminho: 1.6, terreno: 0.55 },
+    det: { forest: 1.2, hex: 1.0, dun: 1.0, nat: 0.5, roc: 0.6, town: 0.4, caminho: 1.6, terreno: 0.55 },
     tom: {}, ceuAnime: false, nuvens: true, solOffset: [34, 22, 12], pinhoLimiar: [0.62, 0.4], altComum: [8, 13], arbustos: 650, flores: 260,
   },
   // 'anime': céu azul com nuvens, verdes vivos, árvores de copa redonda, flores amarelas, caminhos laranja (como a tua última referência)
   anime: {
-    sat: { forest: 1.05, hex: 1.0, dun: 1.0, nat: 1.12, roc: 1.0 }, bri: { forest: 1.05, hex: 1.02, dun: 1.0, nat: 1.06, roc: 1.04 },
+    sat: { forest: 1.05, hex: 1.0, dun: 1.0, nat: 1.12, roc: 1.0, town: 1.05 }, bri: { forest: 1.05, hex: 1.02, dun: 1.0, nat: 1.06, roc: 1.04, town: 1.0 },
     relva1: 0x86cf45, relva2: 0x5fb23a, areia: 0xe9d9a6, fundo: 0x79b3b8, rocha: 0x8f8a82, rochaClara: 0xb3ada3, neve: 0xf4f6f8, lama: 0x5b6f37,
     ceu: ['#2f86e0', '#6fbdf2', '#cfeaff'], fog: 0xcfe8fb, fogPerto: 120, fogLonge: 480,
     hemi: [0xdcefff, 0x8bbd50, 1.2], sol: [0xfff2d2, 2.7], agua: 0x38b6d6, aguaOp: 0.72, caminho: 0xc57d3c, exposicao: 1.05,
-    det: { forest: 0.6, hex: 0.6, dun: 0.6, nat: 0.25, roc: 0.4, caminho: 1.2, terreno: 0.45 },
+    det: { forest: 0.6, hex: 0.6, dun: 0.6, nat: 0.25, roc: 0.4, town: 0.2, caminho: 1.2, terreno: 0.45 },
     tom: { roc: [1.1, 0.98, 0.86] }, // rochas num tom mais quente
     ceuAnime: true, nuvens: false, solOffset: [26, 34, 14],
     pinhoLimiar: [0.8, 0.72], // quanto maior, menos pinheiros e mais árvores de folha larga
@@ -441,9 +442,9 @@ function injetar(m, { sat = 1, bri = 1, amp = 0, esc = [0.7, 2.6, 8], tom = [1, 
   m.needsUpdate = true;
 }
 
-const ESCALAS = { forest: [0.6, 2.3, 7], hex: [0.8, 3, 9], dun: [0.9, 3.5, 11], nat: [0.5, 2, 6], roc: [0.5, 2, 6], caminho: [1.5, 5, 14] };
+const ESCALAS = { forest: [0.6, 2.3, 7], hex: [0.8, 3, 9], dun: [0.9, 3.5, 11], nat: [0.5, 2, 6], roc: [0.5, 2, 6], town: [0.6, 2.4, 7], caminho: [1.5, 5, 14] };
 function gradear(url, obj) {
-  const grupo = url.startsWith(NATU) ? 'nat' : url.startsWith(`${BASE}/rocks/`) ? 'roc' : url.includes('/hexagon/') ? 'hex' : url.includes('/forest/') ? 'forest' : 'dun';
+  const grupo = url.startsWith(NATU) ? 'nat' : url.startsWith(TOWN) ? 'town' : url.startsWith(`${BASE}/rocks/`) ? 'roc' : url.includes('/hexagon/') ? 'hex' : url.includes('/forest/') ? 'forest' : 'dun';
   obj.traverse((c) => {
     if (!c.isMesh) return;
     const mats = Array.isArray(c.material) ? c.material : [c.material];
@@ -1051,7 +1052,7 @@ async function zonaPlataformas(g) {
   await Promise.all(o.jobs);
 }
 
-async function zonaAldeia(g) {
+async function zonaAldeiaHex(g) {
   const o = zonaO(g, 'aldeia'), r = rng(SEED + 3);
   const cells = [];
   for (let ix = -12; ix <= 12; ix += 4) for (let iz = -12; iz <= 12; iz += 4) if (Math.hypot(ix, iz) <= 13) cells.push({ x: ix, z: iz });
@@ -1076,7 +1077,7 @@ async function zonaAldeia(g) {
   await Promise.all(o.jobs);
 }
 
-async function zonaCastelo(g) {
+async function zonaCasteloHex(g) {
   const o = zonaO(g, 'castelo'), r = rng(SEED + 4);
   const op = { h: 8, esp: 2, esc: 2, pecas: ['wall', 'wall', 'wall_cracked', 'wall_window_closed'] };
   const cells = [];
@@ -1145,7 +1146,7 @@ async function zonaMasmorra(g) {
   await Promise.all(o.jobs);
 }
 
-async function zonaAcampamento(g) {
+async function zonaAcampamentoHex(g) {
   const o = zonaO(g, 'acampamento');
   for (const [x, z, ry] of [[-11, -8, 0.3], [-3, -11, 0.1], [5, -11, -0.1], [12, -8, -0.3]]) prop(o, 'tent', x, z, { ry, h: 4.6 });
   for (const z of [-7, 0, 7]) prop(o, 'target', 13, z, { ry: -Math.PI / 2, h: 3.2, solid: 'cil' });
@@ -1159,6 +1160,126 @@ async function zonaAcampamento(g) {
   prop(o, 'flag_red', 15, -13, { h: 6.5, solid: 'cil' });
   P(o, `${DUN}torch_lit.gltf`, 0, 0, 0, { s: 3, cast: false });
   for (const [x, z] of [[-3, 0], [3, 0], [0, 3], [0, -3]]) P(o, `${DUN}stool.gltf`, x, 0, z, { s: 1.4, solid: 'cil', r: 0.65 });
+  await Promise.all(o.jobs);
+}
+
+// ===================== ZONAS COM O STYLIZED MEDIEVAL TOWN (modelos em /models/town) =====================
+const T = (n) => `${TOWN}${n}.gltf`;
+const tp = (o, nome, x, z, op = {}) => P(o, T(nome), x, 0, z, { solid: 'box', ...op });
+// vira a peça para o centro da zona (de 90 em 90 graus); a frente destes modelos é +Z
+const casaT = (o, nome, x, z, op = {}) => {
+  const ang = Math.round(Math.atan2(-x, -z) / (Math.PI / 2)) * (Math.PI / 2);
+  P(o, T(nome), x, 0, z, { ry: ang, solid: 'box', ...op });
+};
+const ladoT = (o, nome, x, z, ang, op = {}) => P(o, T(nome), x, 0, z, { ry: ang, solid: 'box', ...op });
+
+async function pisoCalcada(o, cells, r) {
+  const itens = cells.map((c) => ({ x: o.cx + c.x, y: o.Y - 0.12, z: o.cz + c.z, ry: Math.floor(r() * 4) * (Math.PI / 2), s: 1 }));
+  o.g.add(await scatter(T('Road_Tile'), itens, { cast: false }));
+}
+
+async function zonaAldeiaT(g) {
+  const o = zonaO(g, 'aldeia'), r = rng(SEED + 3);
+  const cells = [];
+  for (let ix = -12; ix <= 12; ix += 4) for (let iz = -12; iz <= 12; iz += 4) if (Math.hypot(ix, iz) <= 14) cells.push({ x: ix, z: iz });
+  o.jobs.push(pisoCalcada(o, cells, r));
+  tp(o, 'Fountain', 0, 0, { solid: 'cil', r: 3 });
+  // as estradas entram pela praça a norte e a sul (x = 0): os edifícios ficam dos lados
+  casaT(o, 'Town_Hall', -14, -31);
+  casaT(o, 'Chapel', 14, -33);
+  casaT(o, 'Tavern', -31, -5);
+  casaT(o, 'Blacksmith', 31, -8);
+  casaT(o, 'House_Cottage', -30, 13);
+  casaT(o, 'House_Long', 32, 11);
+  casaT(o, 'House_Tall', -15, 29);
+  casaT(o, 'House_Town', 15, 29);
+  casaT(o, 'House_Small', -28, 29);
+  casaT(o, 'Stable', 29, 28);
+  casaT(o, 'Windmill', 34, -30);
+  casaT(o, 'Barn', -38, 26);
+  casaT(o, 'Tower_Watch', 41, 12);
+  casaT(o, 'Tower_Wizard', -37, -34);
+  // mercado à volta da fonte
+  casaT(o, 'Market_Stall', -10, -10);
+  casaT(o, 'Market_Stall_Blue', 10, -10);
+  casaT(o, 'Market_Tent', -11, 10);
+  casaT(o, 'Market_Table', 10, 10);
+  casaT(o, 'Market_Table', 6, -4);
+  casaT(o, 'Notice_Board', -6, -13);
+  tp(o, 'Flower_Bed', -8, 0, { solid: 'cil', r: 1.4 });
+  tp(o, 'Flower_Bed', 8, 0, { solid: 'cil', r: 1.4 });
+  casaT(o, 'Bench', -6, 6);
+  casaT(o, 'Bench', 6, -7);
+  tp(o, 'Barrel_Stack', -14, -8);
+  tp(o, 'Crate_Stack', -15, -5.5);
+  tp(o, 'Sacks_Pile', 13, -11);
+  tp(o, 'Haystack', -33, 38);
+  tp(o, 'Cart', 36, -20);
+  tp(o, 'Wagon_Covered', -22, 36, { ry: 0.3 });
+  tp(o, 'Wheelbarrow', 24, -22, { ry: 0.5 });
+  tp(o, 'Campfire', -23, 20, { solid: 'cil', r: 1.4 });
+  tp(o, 'Training_Dummy', 24, -17, { solid: 'cil', r: 0.9 });
+  tp(o, 'Training_Dummy', 27, -19, { solid: 'cil', r: 0.9 });
+  for (const [x, z] of [[14.5, 0], [-14.5, 0], [4, 14.5], [-4, 14.5], [4, -14.5], [-4, -14.5]]) tp(o, 'Lamp_Post', x, z, { solid: 'cil', r: 0.4 });
+  // árvores à volta da aldeia (menos nas estradas)
+  for (let a = 0; a < 18; a++) {
+    const ang = (a / 18) * Math.PI * 2 + r() * 0.2, d = 45 + r() * 5;
+    if (Math.abs(Math.cos(ang)) < 0.22) continue; // deixa as estradas livres
+    tp(o, r() < 0.5 ? 'Tree_Round' : 'Tree_Pine', Math.cos(ang) * d, Math.sin(ang) * d, { solid: 'cil', r: 0.6, ry: r() * 6.28 });
+  }
+  await Promise.all(o.jobs);
+}
+
+async function zonaCasteloT(g) {
+  const o = zonaO(g, 'castelo'), r = rng(SEED + 4);
+  const cells = [];
+  for (let ix = -28; ix <= 28; ix += 4) for (let iz = -20; iz <= 20; iz += 4) cells.push({ x: ix, z: iz });
+  o.jobs.push(pisoCalcada(o, cells, r));
+  // muralhas de peças com 6 de comprimento (esticadas para encaixar)
+  const muro = (x1, z1, x2, z2) => {
+    const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 6)), seg = len / n;
+    const dx = (x2 - x1) / len, dz = (z2 - z1) / len, ry = Math.atan2(-dz, dx);
+    for (let i = 0; i < n; i++) P(o, T('Wall_Straight'), x1 + dx * (i + 0.5) * seg, 0, z1 + dz * (i + 0.5) * seg, { ry, sx: seg / 6, solid: 'box' });
+  };
+  muro(-26.6, -22, 26.6, -22); // norte
+  muro(-26.6, 22, -4.15, 22); // sul, esquerda do portão
+  muro(4.15, 22, 26.6, 22); // sul, direita
+  muro(-30, -18.6, -30, 18.6); // oeste
+  muro(30, -18.6, 30, 18.6); // este
+  for (const sx of [-30, 30]) for (const sz of [-22, 22]) tp(o, 'Wall_Tower', sx, sz, { solid: 'cil', r: 3.5 });
+  // portão: só as torres são sólidas, a passagem fica livre
+  P(o, T('Gate_Town'), 0, 0, 22, {});
+  for (const lado of [-1, 1]) {
+    const x0 = o.cx + (lado < 0 ? -4.15 : 1.75), x1 = o.cx + (lado < 0 ? -1.75 : 4.15);
+    colisores.push({ tipo: 'caixa', x0, x1, z0: o.cz + 20.1, z1: o.cz + 23.9, top: o.Y + 11.5 });
+  }
+  casaT(o, 'Castle', 0, -10); // torre de menagem
+  casaT(o, 'Stable', -22, -8);
+  casaT(o, 'Stable', 22, -8);
+  for (const [x, z] of [[-20, 6], [-16, 9], [16, 9], [20, 6]]) tp(o, 'Training_Dummy', x, z, { solid: 'cil', r: 0.9 });
+  tp(o, 'Haystack', -26, 14);
+  tp(o, 'Barrel_Stack', 25, 14);
+  tp(o, 'Crate_Stack', 26.5, 16.5);
+  tp(o, 'Cart', -24, -16, { ry: 0.4 });
+  tp(o, 'Wagon_Covered', 24, -17, { ry: -0.3 });
+  tp(o, 'Well', 12, 8, { solid: 'cil', r: 1.8 });
+  for (const [x, z] of [[-4, 4], [4, 4], [-4, 14], [4, 14]]) tp(o, 'Lamp_Post', x, z, { solid: 'cil', r: 0.4 });
+  for (const sx of [-5, 5]) tp(o, 'Lamp_Post', sx, 28, { solid: 'cil', r: 0.4 });
+  await Promise.all(o.jobs);
+}
+
+async function zonaAcampamentoT(g) {
+  const o = zonaO(g, 'acampamento');
+  for (const [x, z] of [[-11, -9], [-1, -12], [9, -10]]) casaT(o, 'Market_Tent', x, z);
+  tp(o, 'Campfire', 0, 0, { solid: 'cil', r: 1.4 });
+  for (const [x, z, ry] of [[-4, 0, Math.PI / 2], [4, 0, -Math.PI / 2], [0, 4, Math.PI], [0, -4, 0]]) tp(o, 'Bench', x, z, { ry });
+  for (const z of [-6, 0, 6]) tp(o, 'Training_Dummy', 13, z, { ry: -Math.PI / 2, solid: 'cil', r: 0.9 });
+  tp(o, 'Barrel_Stack', -10, 7);
+  tp(o, 'Crate_Stack', -8, 9);
+  tp(o, 'Sacks_Pile', -12, 4);
+  tp(o, 'Cart', 5, 9, { ry: 0.4 });
+  tp(o, 'Wagon_Covered', -15, -2, { ry: Math.PI / 2 });
+  tp(o, 'Haystack', 11, 10);
   await Promise.all(o.jobs);
 }
 
@@ -1525,14 +1646,16 @@ export async function buildArena({ scene, renderer, camera, sun }) {
   raiz.add(criarAgua());
   for (const e of ESTRADAS) fita(raiz, e.amostras, e.w);
 
+  const townOk = !(await bounds(T('Castle'))).isEmpty();
+  if (!townOk) console.warn('[arena] Não encontrei models/town (Stylized Medieval Town): uso as peças do Hexagon.');
   await Promise.all([
     safe('Pontes', () => pontes(raiz)),
     safe('Ruínas', () => zonaRuinas(raiz)),
     safe('Plataformas', () => zonaPlataformas(raiz)),
-    safe('Aldeia', () => zonaAldeia(raiz)),
-    safe('Castelo', () => zonaCastelo(raiz)),
+    safe('Aldeia', () => (townOk ? zonaAldeiaT(raiz) : zonaAldeiaHex(raiz))),
+    safe('Castelo', () => (townOk ? zonaCasteloT(raiz) : zonaCasteloHex(raiz))),
     safe('Masmorra', () => zonaMasmorra(raiz)),
-    safe('Acampamento', () => zonaAcampamento(raiz)),
+    safe('Acampamento', () => (townOk ? zonaAcampamentoT(raiz) : zonaAcampamentoHex(raiz))),
     safe('Mina', () => zonaMina(raiz)),
     safe('Lago', () => zonaLago(raiz)),
     safe('Pântano', () => zonaPantano(raiz)),
