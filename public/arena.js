@@ -1176,6 +1176,14 @@ const ladoT = (o, nome, x, z, ang, op = {}) => P(o, T(nome), x, 0, z, { ry: ang,
 async function pisoCalcada(o, cells, r) {
   const itens = cells.map((c) => ({ x: o.cx + c.x, y: o.Y - 0.12, z: o.cz + c.z, ry: Math.floor(r() * 4) * (Math.PI / 2), s: 1 }));
   o.g.add(await scatter(T('Road_Tile'), itens, { cast: false }));
+  // base de pedra escura por baixo, para a relva não aparecer entre as pedras
+  const geo = new THREE.PlaneGeometry(4.2, 4.2);
+  geo.rotateX(-Math.PI / 2);
+  const base = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0x6e717a }), itens.length);
+  const m = new THREE.Matrix4();
+  itens.forEach((it, i) => base.setMatrixAt(i, m.makeTranslation(it.x, o.Y + 0.03, it.z)));
+  base.receiveShadow = true;
+  o.g.add(base);
 }
 
 async function zonaAldeiaT(g) {
