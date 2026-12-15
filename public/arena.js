@@ -22,6 +22,7 @@ const NATU = `${BASE}/nature/`; // pacote Quaternius (pinheiros, rochas, erva): 
 const HEXN = `${BASE}/hexagon/decoration/nature/`;
 const HEXP = `${BASE}/hexagon/decoration/props/`; // tendas, alvos, barris... (copia esta pasta)
 const HEXED = `${BASE}/hexagon/buildings/`; // blue (já tens) + red, green, yellow (copia estas pastas)
+const VEGU = `${BASE}/veg/`; // árvores extra (SG Environment + Nature Pack Free) convertidas
 
 const FRENTE_HEX = 0; // se as portas das casas ficarem viradas para fora, põe Math.PI
 const RAIO_JOGO = 285; // limite onde o jogador pode andar (o index.html usa o mesmo valor)
@@ -444,7 +445,7 @@ function injetar(m, { sat = 1, bri = 1, amp = 0, esc = [0.7, 2.6, 8], tom = [1, 
 
 const ESCALAS = { forest: [0.6, 2.3, 7], hex: [0.8, 3, 9], dun: [0.9, 3.5, 11], nat: [0.5, 2, 6], roc: [0.5, 2, 6], town: [0.6, 2.4, 7], caminho: [1.5, 5, 14] };
 function gradear(url, obj) {
-  const grupo = url.startsWith(NATU) ? 'nat' : url.startsWith(TOWN) ? 'town' : url.startsWith(`${BASE}/rocks/`) ? 'roc' : url.includes('/hexagon/') ? 'hex' : url.includes('/forest/') ? 'forest' : 'dun';
+  const grupo = url.startsWith(NATU) || url.startsWith(VEGU) ? 'nat' : url.startsWith(TOWN) ? 'town' : url.startsWith(`${BASE}/rocks/`) ? 'roc' : url.includes('/hexagon/') ? 'hex' : url.includes('/forest/') ? 'forest' : 'dun';
   obj.traverse((c) => {
     if (!c.isMesh) return;
     const mats = Array.isArray(c.material) ? c.material : [c.material];
@@ -1372,6 +1373,9 @@ const KK_MORTAS = ['Tree_Bare_1_A', 'Tree_Bare_1_B', 'Tree_Bare_2_A', 'Tree_Bare
 const KK_ROCHAS = ['Rock_1_A', 'Rock_1_G', 'Rock_2_B', 'Rock_2_E', 'Rock_3_B', 'Rock_3_H', 'Rock_3_L'];
 const KK_ARBUSTOS = ['Bush_1_A', 'Bush_2_A', 'Bush_3_A', 'Bush_4_B', 'Bush_4_E'];
 const natUrl = (n) => `${NATU}${n}.gltf`;
+const VEG_COMUM = ['OakTree2_High', 'Tree1_High', 'Tree2_High', 'Tree4_High'];
+const VEG_PINHO = ['Tree_Pine_B'];
+const vegUrl = (n) => `${VEGU}${n}.gltf`;
 const kkUrl = (n) => `${FOR}${n}_Color1.gltf`;
 
 // pacote de rochas estilizadas: vem numa só cena com várias rochas; separo cada uma como modelo independente
@@ -1406,6 +1410,7 @@ async function registarPedras() {
 async function vegetacao(g) {
   const natOk = !(await bounds(natUrl('Pine_1'))).isEmpty();
   if (!natOk) console.warn('[arena] Não encontrei a pasta models/nature (pacote Quaternius): uso só as peças KayKit.');
+    const vegOk = !(await bounds(vegUrl('Tree1_High'))).isEmpty();
   const pedras = await registarPedras(); // vazio se a pasta models/rocks não existir
   const pedrasTodas = pedras.map((p) => p.key);
   const pedrasGrandes = pedras.filter((p) => p.tris >= 200).map((p) => p.key);
@@ -1416,6 +1421,7 @@ async function vegetacao(g) {
   const pick = (a) => a[Math.floor(r() * a.length)];
 
   const urls = [
+        ...(vegOk ? [...VEG_COMUM, ...VEG_PINHO].map(vegUrl) : []),
     ...[...NAT_ARV.pinho, ...NAT_ARV.comum, ...NAT_MORTAS, ...NAT_ROCHAS, ...NAT_ARBUSTOS, ...NAT_FETOS, ...NAT_FLORES, ...NAT_COGU].map(natUrl),
     ...[...KK_ARV.pinho, ...KK_ARV.comum, ...KK_MORTAS, ...KK_ROCHAS, ...KK_ARBUSTOS].map(kkUrl),
     ...pedrasTodas,
@@ -1432,10 +1438,13 @@ async function vegetacao(g) {
     (obj[u] ||= []).push({ x: it.x, y, z: it.z, s, ry: it.ry });
   };
 
-  for (const a of plano.arvores) {
+    for (const a of plano.arvores) {
     const nn = natUrl(pick(a.pinho ? NAT_ARV.pinho : NAT_ARV.comum));
     const kk = kkUrl(pick(a.pinho ? KK_ARV.pinho : KK_ARV.comum));
-        if (natOk) add(tudo, nn, a, a.alt / alt(nn));
+    if (vegOk && r() < 0.4) { // 40% das árvores usam as variantes novas
+      const vv = vegUrl(pick(a.pinho ? VEG_PINHO : VEG_COMUM));
+      add(tudo, vv, a, a.alt / alt(vv));
+    } else if (natOk) add(tudo, nn, a, a.alt / alt(nn));
     else add(tudo, kk, a, a.alt / alt(kk));
   }
   for (const a of plano.mortas) {
