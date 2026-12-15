@@ -31,7 +31,7 @@ const CHUNK = 80; // tamanho dos blocos de vegetação (para só desenhar o que 
 
 // ===================== ESTILO VISUAL E QUALIDADE =====================
 // ESTILO: 'anime' (céu azul, verdes vivos), 'floresta' (neblina fria), 'serio' ou 'cartoon'
-const ESTILO = 'anime';
+const ESTILO = 'floresta';
 // QUALIDADE: 'alta', 'media' ou 'baixa'. Se o jogo ficar pesado, põe 'baixa'.
 const QUALIDADE = 'media';
 const PRESETS = {
@@ -53,12 +53,12 @@ const PRESETS = {
   },
   floresta: {
     sat: { forest: 0.8, hex: 0.8, dun: 0.85, nat: 0.95, roc: 0.9, town: 0.9 }, bri: { forest: 0.9, hex: 0.92, dun: 0.94, nat: 0.95, roc: 0.95, town: 0.95 },
-    relva1: 0x4d8a2a, relva2: 0x3b6e22, areia: 0xb9ad8a, fundo: 0x5f7d78, rocha: 0x77797d, rochaClara: 0x9a9ca0, neve: 0xdde2e6, lama: 0x45502f,
-    ceu: ['#6d8697', '#a3b3bc', '#c7d0d5'], fog: 0xa4b4bb, fogPerto: 35, fogLonge: 250,
+    relva1: 0x4f9a32, relva2: 0x3d8528, areia: 0xb9ad8a, fundo: 0x5f7d78, rocha: 0x77797d, rochaClara: 0x9a9ca0, neve: 0xdde2e6, lama: 0x45502f,
+    ceu: ['#6d8697', '#a3b3bc', '#c7d0d5'], fog: 0xa4b8bc, fogPerto: 30, fogLonge: 230,
     hemi: [0xa9c0cc, 0x4a6038, 0.95], sol: [0xfff0d6, 2.1], agua: 0x2d6b80, aguaOp: 0.82, caminho: 0x8f7a58, exposicao: 0.95,
     // força do detalhe de textura: manchas e grão nas peças e no chão (0 = liso)
     det: { forest: 1.2, hex: 1.0, dun: 1.0, nat: 0.5, roc: 0.6, town: 0.4, caminho: 1.6, terreno: 0.55 },
-    tom: {}, ceuAnime: false, nuvens: true, solOffset: [34, 22, 12], pinhoLimiar: [0.62, 0.4], altComum: [8, 13], arbustos: 650, flores: 260,
+    tom: {}, ceuAnime: false, nuvens: true, solOffset: [34, 22, 12], pinhoLimiar: [0.4, 0.22], altComum: [8, 13], arbustos: 650, flores: 260,
   },
   // 'anime': céu azul com nuvens, verdes vivos, árvores de copa redonda, flores amarelas, caminhos laranja (como a tua última referência)
   anime: {
@@ -1512,7 +1512,7 @@ async function relvaFixa(raiz) {
   const natOk = !(await bounds(natUrl('Grass_Common_Short'))).isEmpty();
   const tipos = natOk
     ? [
-        { url: natUrl('Grass_Common_Tall'), peso: 0.12, h: [0.65, 1.0] },
+        { url: natUrl('Grass_Common_Tall'), peso: 1, h: [0.28, 0.5] },
       ]
     : [
         { url: kkUrl('Grass_1_A'), peso: 0.68, h: [0.7, 1.1] },
@@ -1525,10 +1525,11 @@ async function relvaFixa(raiz) {
     t.meshes = [];
     src.traverse((c) => c.isMesh && t.meshes.push(c));
     t.alt = (await bounds(t.url)).max.y || 1;
-      for (const mesh of t.meshes) for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-        ventoRelva(m);
-        if (m.color) m.color.setRGB(0.72, 1.0, 0.55); // tira o amarelo das pontas
-        if (m.emissive) { m.emissive.setHex(0x3f8a22); m.emissiveIntensity = 0.55; } // aclara a base escura
+          const verde = new THREE.Color(S.relva2);
+    for (const mesh of t.meshes) for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      ventoRelva(m);
+      if (m.color) m.color.copy(verde).multiplyScalar(0.9); // tom do chão, um pouco mais escuro
+      if (m.emissive) { m.emissive.copy(verde).multiplyScalar(0.55); m.emissiveIntensity = 1; } // aclara a base escura
     }
     }
   const Gq = QUAL.grama;
@@ -1563,7 +1564,7 @@ async function relvaFixa(raiz) {
       tipos.forEach((t, k) => {
         if (!t.meshes.length) return;
         const rr = rng(((i * 73856093) ^ (j * 19349663) ^ (k * 83492791) ^ SEED) >>> 0);
-        const tentativas = Math.ceil((Gq.dens * 1.8 *CG * CG * t.peso) / 0.45);
+                const tentativas = Math.ceil((Gq.dens * 1.8 * CG * CG * t.peso) / 0.45);
         const itens = [];
         for (let a = 0; a < tentativas; a++) {
           const x = i * CG + rr() * CG, z = j * CG + rr() * CG, ry = rr() * 6.283, hh = t.h[0] + rr() * (t.h[1] - t.h[0]), pr = rr();
