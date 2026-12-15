@@ -1427,10 +1427,8 @@ async function vegetacao(g) {
   for (const a of plano.arvores) {
     const nn = natUrl(pick(a.pinho ? NAT_ARV.pinho : NAT_ARV.comum));
     const kk = kkUrl(pick(a.pinho ? KK_ARV.pinho : KK_ARV.comum));
-    if (natOk) {
-      add(perto, nn, a, a.alt / alt(nn));
-      add(longe, kk, a, a.alt / alt(kk));
-    } else add(tudo, kk, a, a.alt / alt(kk));
+        if (natOk) add(tudo, nn, a, a.alt / alt(nn));
+    else add(tudo, kk, a, a.alt / alt(kk));
   }
   for (const a of plano.mortas) {
     const u = natOk ? natUrl(pick(NAT_MORTAS)) : kkUrl(pick(KK_MORTAS));
