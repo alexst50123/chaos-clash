@@ -1512,8 +1512,6 @@ async function relvaFixa(raiz) {
   const natOk = !(await bounds(natUrl('Grass_Common_Short'))).isEmpty();
   const tipos = natOk
     ? [
-        { url: natUrl('Grass_Common_Short'), peso: 0.68, h: [0.6, 0.9] },
-        { url: natUrl('Grass_Wispy_Short'), peso: 0.2, h: [0.65, 0.95] },
         { url: natUrl('Grass_Common_Tall'), peso: 0.12, h: [0.65, 1.0] },
       ]
     : [
@@ -1527,8 +1525,12 @@ async function relvaFixa(raiz) {
     t.meshes = [];
     src.traverse((c) => c.isMesh && t.meshes.push(c));
     t.alt = (await bounds(t.url)).max.y || 1;
-    for (const mesh of t.meshes) for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) ventoRelva(m);
-  }
+      for (const mesh of t.meshes) for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        ventoRelva(m);
+        if (m.color) m.color.setRGB(0.72, 1.0, 0.55); // tira o amarelo das pontas
+        if (m.emissive) { m.emissive.setHex(0x3f8a22); m.emissiveIntensity = 0.55; } // aclara a base escura
+    }
+    }
   const Gq = QUAL.grama;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
   const montar = (itens, t) => {
@@ -1561,7 +1563,7 @@ async function relvaFixa(raiz) {
       tipos.forEach((t, k) => {
         if (!t.meshes.length) return;
         const rr = rng(((i * 73856093) ^ (j * 19349663) ^ (k * 83492791) ^ SEED) >>> 0);
-        const tentativas = Math.ceil((Gq.dens * CG * CG * t.peso) / 0.45);
+        const tentativas = Math.ceil((Gq.dens * 1.8 *CG * CG * t.peso) / 0.45);
         const itens = [];
         for (let a = 0; a < tentativas; a++) {
           const x = i * CG + rr() * CG, z = j * CG + rr() * CG, ry = rr() * 6.283, hh = t.h[0] + rr() * (t.h[1] - t.h[0]), pr = rr();
