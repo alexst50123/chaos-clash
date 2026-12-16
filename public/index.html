@@ -33,6 +33,7 @@
     import * as THREE from "three";
     import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
     import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
+    import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
   
 
     // ---------- Cena ----------
@@ -913,6 +914,11 @@
       { nome: "Patrulheiro",     ficheiro: "Ranger.glb" },
       { nome: "Ladino",          ficheiro: "Rogue.glb" },
       { nome: "Ladino de capuz", ficheiro: "Rogue_Hooded.glb" },
+      { nome: "Cavaleiro Real (Mixamo)", fbx: "01_Hero_01_Royal_Knight_Mixamo_WithAnims.fbx" },
+      { nome: "Mago de Batalha (Mixamo)", fbx: "03_Hero_03_Battlemage_Mixamo_WithAnims.fbx" },
+      { nome: "Ferreiro (Mixamo)", fbx: "06_NPC_06_Village_Blacksmith_Mixamo_WithAnims.fbx" },
+      { nome: "Esqueleto (Mixamo)", fbx: "11_Enemy_11_Skeleton_Warrior_Mixamo_WithAnims.fbx" },
+      { nome: "Demónio (Mixamo)", fbx: "20_Enemy_20_Abyssal_Demon_Mixamo_WithAnims.fbx" },
     ];
 
     // >>> Se o ficheiro de animações tiver outro nome, escreve aqui o nome exato <<<
@@ -924,6 +930,35 @@
 
     const ESCALA_MODELO = 0.85;     // tamanho do personagem
     const MODELO_ROT = Math.PI;     // se o personagem andar "de costas", põe 0
+    // ---- Personagens Mixamo (FBX carregados no próprio jogo) ----
+    const PASTA_MIXAMO = "models/mixamo/";
+    const ALTURA_MIXAMO = 1.75;           // altura do boneco no jogo (mexe aqui se os achares grandes ou pequenos)
+    const ALTURA_FBX = 300;               // altura nos ficheiros FBX (não mexer)
+    const ESCALA_MIXAMO = ALTURA_MIXAMO / ALTURA_FBX;
+    const VEL_CORRIDA_MIXAMO = 2.2;       // a corrida é o ciclo de andar acelerado (até haver uma animação de correr)
+    const DURACAO_GOLPE = 0.62;           // duração do golpe feito por código (segundos)
+    // Animações de combate descarregadas do Mixamo ("FBX Binary", "Without Skin"): põe os ficheiros em
+    // public/models/mixamo/anims/ e escreve aqui os nomes. Nomes com "Slash", "Chop", "Stab", "Attack" ou "Slice" servem de ataque.
+    const ANIMS_MIXAMO_EXTRA = [
+      // "Slash_1.fbx", "Slash_2.fbx", "Stab_1.fbx",
+    ];
+    // Posturas da espada na mão (osso mixamorigRightHand); B muda de postura
+    const POSTURAS_MIXAMO = [
+      { nome: "Diagonal 35°", q: [-0.88, 0.4581, -0.0578, -0.1109] },
+      { nome: "Diagonal 60°", q: [-0.9583, 0.2568, -0.0324, -0.1208] },
+      { nome: "Vertical",     q: [-0.9921, 0, 0, -0.1251] },
+      { nome: "Horizontal",   q: [-0.7016, 0.7016, -0.0884, -0.0884] },
+    ];
+    // Golpe feito por código enquanto não há animações de ataque: [tempo, braço, antebraço, pulso, torção, inclinação] em graus
+    const GOLPE_KEYS = [
+      [0.00, 0, 0, 0, 0, 0],
+      [0.08, -70, -15, 40, 6, -3],
+      [0.20, -150, -40, 85, 18, -8],
+      [0.28, -120, -20, 95, 0, 0],
+      [0.38, -72, 10, 115, -22, 12],
+      [0.50, -35, 0, 40, -10, 6],
+      [0.62, 0, 0, 0, 0, 0],
+    ];
     const ESPADA_ESCALA = 1.3;      // tamanho da espada na mão
     let deslocaEspada = 0;          // desloca a espada ao longo do próprio eixo (T / Y ajustam)
 
@@ -959,7 +994,7 @@
 
     function ataqueAtual() {
       const cfg = ATAQUES[tipoAtual] || { prefer: [], vel: 1.5 };
-      const nomes = Object.keys(clips);
+      const nomes = Object.keys((boneco && boneco.clips) || clips);
       for (const re of cfg.prefer) {
         const n = nomes.find((x) => re.test(x));
         if (n) return { nome: n, vel: cfg.vel };
@@ -990,6 +1025,113 @@
       console.log("Animações disponíveis:", Object.keys(clips).join(", "));
     });
 
+    const fbxLoader = new FBXLoader();
+    const texPaleta = new THREE.TextureLoader().load(PASTA_MIXAMO + "universal_palette.png");
+    texPaleta.colorSpace = THREE.SRGBColorSpace;
+    texPaleta.magFilter = THREE.NearestFilter;   // a paleta é uma grelha de cores: sem mistura entre quadrados
+    texPaleta.minFilter = THREE.NearestFilter;
+    texPaleta.generateMipmaps = false;
+    const MAT_MIXAMO = new THREE.MeshStandardMaterial({ map: texPaleta, roughness: 0.85, metalness: 0 });
+
+    // animações extra do Mixamo (só rotações, para servirem em qualquer boneco com este esqueleto)
+    const clipsExtra = [];
+    const animExtraPronta = Promise.all(ANIMS_MIXAMO_EXTRA.map((f) => new Promise((ok) => {
+      fbxLoader.load(PASTA_MIXAMO + "anims/" + f, (o) => {
+        const c = o.animations[0];
+        if (c) {
+          c.name = f.replace(/\.fbx$/i, "");
+          c.tracks = c.tracks.filter((t) => !/\.(position|scale)$/.test(t.name));
+          c.resetDuration();
+          clipsExtra.push(c);
+        }
+        ok();
+      }, undefined, (e) => { console.warn("Animação Mixamo não carregada:", f, e); ok(); });
+    })));
+
+    const cacheFbx = {};
+    function obterFbx(i) {
+      const f = PERSONAGENS[i].fbx;
+      if (!cacheFbx[f]) {
+        cacheFbx[f] = new Promise((ok, falha) =>
+          fbxLoader.load(PASTA_MIXAMO + f, ok, undefined, (e) => falha(new Error(f + " -> " + (e && e.message ? e.message : e))))
+        ).catch((e) => { delete cacheFbx[f]; throw e; });
+      }
+      return cacheFbx[f];
+    }
+
+    function acelerarClip(clip, fator, nome) {
+      const c = clip.clone();
+      c.name = nome;
+      for (const t of c.tracks) for (let i = 0; i < t.times.length; i++) t.times[i] /= fator;
+      c.resetDuration();
+      return c;
+    }
+
+    // dá às animações do Mixamo os nomes que o resto do jogo usa (Idle_A, Walking_A, ...)
+    function clipsMixamo(fbx) {
+      const por = {};
+      for (const c of fbx.animations) por[c.name.split("|").pop()] = c;
+      const m = {};
+      if (por.Mixamo_Idle_Breathing) m[ANIM_PARADO] = por.Mixamo_Idle_Breathing;
+      if (por.Mixamo_Walk_Cycle) {
+        m[ANIM_ANDAR] = por.Mixamo_Walk_Cycle;
+        m[ANIM_CORRER] = acelerarClip(por.Mixamo_Walk_Cycle, VEL_CORRIDA_MIXAMO, "Run");
+      }
+      if (por.Mixamo_Combat_Ready) { m[ANIM_SALTO_INICIO] = por.Mixamo_Combat_Ready; m[ANIM_SALTO_AR] = por.Mixamo_Combat_Ready; }
+      for (const c of clipsExtra) m[c.name] = c;
+      return m;
+    }
+
+    function ossosMixamo(modelo) {
+      const o = {};
+      modelo.traverse((n) => { if (n.isBone && n.name.startsWith("mixamorig")) o[n.name.slice(9)] = n; });
+      return o;
+    }
+
+    // roda um osso à volta de um eixo do boneco (X = lado, Y = cima), por cima da animação que está a tocar
+    const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qc = new THREE.Quaternion(), _qm = new THREE.Quaternion();
+    const _EX = new THREE.Vector3(1, 0, 0), _EY = new THREE.Vector3(0, 1, 0), _ax = new THREE.Vector3();
+    function girarMundo(osso, eixo, graus, ref) {
+      if (!osso || !graus) return;
+      osso.parent.getWorldQuaternion(_qa);
+      ref.getWorldQuaternion(_qm);
+      _ax.copy(eixo).applyQuaternion(_qm);
+      _qb.setFromAxisAngle(_ax, THREE.MathUtils.degToRad(graus));
+      _qc.copy(_qa).invert().multiply(_qb).multiply(_qa);
+      osso.quaternion.premultiply(_qc);
+    }
+    function golpeKeys(t) {
+      const K = GOLPE_KEYS;
+      if (t >= K[K.length - 1][0]) return K[K.length - 1].slice(1);
+      for (let i = 0; i < K.length - 1; i++) {
+        const a = K[i], b = K[i + 1];
+        if (t >= a[0] && t < b[0]) {
+          let k = (t - a[0]) / (b[0] - a[0]);
+          k = k * k * (3 - 2 * k);
+          return a.slice(1).map((v, j) => v + (b[j + 1] - v) * k);
+        }
+      }
+      return [0, 0, 0, 0, 0];
+    }
+    // o mixer só reescreve um osso quando o valor da animação muda; por isso guardamos a pose antes do golpe
+    // e desfazemos no início do frame seguinte (senão a rotação do golpe ia-se acumulando)
+    function desfazerGolpe(b) {
+      if (!b.golpeGuardado) return;
+      for (const [osso, q] of b.golpeGuardado) osso.quaternion.copy(q);
+      b.golpeGuardado = null;
+    }
+    function golpeCodigo(b, t) {
+      const o = b.ossos;
+      if (!o || !o.RightArm) return;
+      b.golpeGuardado = [o.Spine, o.RightArm, o.RightForeArm, o.RightHand].map((osso) => [osso, osso.quaternion.clone()]);
+      const [arm, fore, wrist, twist, lean] = golpeKeys(t);
+      girarMundo(o.Spine, _EY, twist, b.modelo);
+      girarMundo(o.Spine, _EX, lean, b.modelo);
+      girarMundo(o.RightArm, _EX, arm, b.modelo);
+      girarMundo(o.RightForeArm, _EX, fore, b.modelo);
+      girarMundo(o.RightHand, _EX, wrist, b.modelo);
+    }
+
     const cacheGltf = {};
     function obterGltf(i) {
       const f = PERSONAGENS[i].ficheiro;
@@ -1013,6 +1155,8 @@
     let personagemMostrado = -1;
     let posturaAtual = 3;   // 3 = Horizontal
     const espadaQuat = new THREE.Quaternion(...POSTURAS[3].q);
+    let modoFbx = false;
+    const posturasAtivas = () => (modoFbx ? POSTURAS_MIXAMO : POSTURAS);
     let atacando = false;
     let tAtaque = 0;
     let pedido = 0;
@@ -1026,7 +1170,7 @@
         "Personagem: <b>" + PERSONAGENS[personagemAtual].nome + "</b> (" +
         (personagemAtual + 1) + "/" + PERSONAGENS.length + ")<br>" +
         "Espada: <b>" + DESENHOS[tipoAtual] + "</b> (" + RARIDADES[raridadeAtual].nome + ")<br>" +
-        "Postura: <b>" + POSTURAS[posturaAtual].nome + "</b><br>" +
+        "Postura: <b>" + posturasAtivas()[posturaAtual].nome + "</b><br>" +
         "Deslocamento: " + deslocaEspada.toFixed(2) + "<br>" +
         "Rotação: " + e.x.toFixed(2) + " · " + e.y.toFixed(2) + " · " + e.z.toFixed(2);
     }
@@ -1044,7 +1188,8 @@
       boneco.espada = new THREE.Group();
       boneco.espada.add(interior);
       boneco.interior = interior;
-      boneco.espada.scale.setScalar(ESPADA_ESCALA);
+      boneco.espada.scale.setScalar(boneco.fbx ? (ESPADA_ESCALA * ESCALA_MODELO) / (ESCALA_MIXAMO * 100) : ESPADA_ESCALA);
+      if (boneco.fbx) boneco.espada.position.set(0, 0.09, -0.01);
       if (boneco.slot) {
         boneco.slot.add(boneco.espada);
         aplicarAjusteEspada();
@@ -1068,16 +1213,19 @@
     async function montarJogador() {
       const meu = ++pedido;
       const idx = personagemAtual;
-      const ficheiro = PERSONAGENS[idx].ficheiro;
+      const ficheiro = PERSONAGENS[idx].ficheiro || PERSONAGENS[idx].fbx;
+      const fbxMode = !!PERSONAGENS[idx].fbx;
       mensagem = "A carregar " + PERSONAGENS[idx].nome + "...";
       atualizarEstado();
       try {
         await animacoesPronta;
-        const gltf = await obterGltf(idx);
+        if (fbxMode) await animExtraPronta;
+        const gltf = fbxMode ? await obterFbx(idx) : await obterGltf(idx);
         if (meu !== pedido) return;   // entretanto escolheste outro
 
         // constrói tudo primeiro; só depois troca o personagem antigo
-        const modelo = SkeletonUtils.clone(gltf.scene);
+        const modelo = SkeletonUtils.clone(fbxMode ? gltf : gltf.scene);
+        if (fbxMode) modelo.traverse((o) => { if (o.isMesh) o.material = MAT_MIXAMO; });
         let esqueletoOk = true;
         modelo.traverse((o) => {
           if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
@@ -1087,18 +1235,20 @@
 
         const grupo = new THREE.Group();
         grupo.rotation.y = MODELO_ROT;
-        grupo.scale.setScalar(ESCALA_MODELO);
+        grupo.scale.setScalar(fbxMode ? ESCALA_MIXAMO : ESCALA_MODELO);
         grupo.add(modelo);
 
         const mixer = new THREE.AnimationMixer(modelo);
         const accoes = {};
-        const accao = (nome) => (accoes[nome] ??= clips[nome] ? mixer.clipAction(clips[nome]) : null);
+        const clipsDoModelo = fbxMode ? clipsMixamo(gltf) : clips;
+        const accao = (nome) => (accoes[nome] ??= clipsDoModelo[nome] ? mixer.clipAction(clipsDoModelo[nome]) : null);
 
         // os nomes dos ossos perdem os pontos ao carregar ("handslot.r" -> "handslotr")
         let slot = null;
-        modelo.traverse((o) => { if (o.name.replace(/\./g, "") === "handslotr") slot = o; });
+        const nomeSlot = fbxMode ? "mixamorigRightHand" : "handslotr";
+        modelo.traverse((o) => { if (o.name.replace(/\./g, "") === nomeSlot) slot = o; });
 
-        const novo = { grupo, modelo, mixer, accao, slot, atual: null, espada: null, interior: null };
+        const novo = { grupo, modelo, mixer, accao, slot, atual: null, espada: null, interior: null, clips: clipsDoModelo, fbx: fbxMode, ossos: fbxMode ? ossosMixamo(modelo) : null, golpeCodigo: false };
         mixer.addEventListener("finished", (e) => {
           if (e.action === novo.atual) atacando = false;
         });
@@ -1109,6 +1259,7 @@
         }
         player.add(grupo);
         boneco = novo;
+        if (modoFbx !== fbxMode) { modoFbx = fbxMode; posturaAtual = fbxMode ? 0 : 3; espadaQuat.set(...posturasAtivas()[posturaAtual].q); }
         personagemMostrado = idx;
         atacando = false;
         mensagem = "";
@@ -1164,8 +1315,8 @@
       if (e.code === "ArrowRight") mudarPersonagem(1);
       if (e.code === "ArrowLeft") mudarPersonagem(-1);
       if (e.code === "KeyB") {
-        posturaAtual = (posturaAtual + 1) % POSTURAS.length;
-        espadaQuat.set(...POSTURAS[posturaAtual].q);
+        posturaAtual = (posturaAtual + 1) % posturasAtivas().length;
+        espadaQuat.set(...posturasAtivas()[posturaAtual].q);
         aplicarAjusteEspada();
         atualizarEstado();
       }
@@ -1199,7 +1350,8 @@
         tAtaque = 0;
         const ataque = ataqueAtual();
         console.log("Ataque:", ataque.nome);
-        tocar(ataque.nome, { loop: false, fade: 0.08, vel: ataque.vel });
+        if (boneco.fbx && !boneco.accao(ataque.nome)) boneco.golpeCodigo = true;   // sem animação de ataque: golpe feito por código
+        else { boneco.golpeCodigo = false; tocar(ataque.nome, { loop: false, fade: 0.08, vel: ataque.vel }); }
       }
     });
 
@@ -1318,7 +1470,7 @@
         if (boneco) {
           if (atacando) {
             tAtaque += dt;
-            if (tAtaque > 2.5) atacando = false;   // segurança
+            if (tAtaque > 2.5 || (boneco.golpeCodigo && tAtaque > DURACAO_GOLPE)) atacando = false;   // segurança
           }
           if (!atacando) {
             if (!onGround) {
@@ -1332,7 +1484,9 @@
               else tocar(ANIM_PARADO);
             }
           }
+          if (boneco.fbx) desfazerGolpe(boneco);
           boneco.mixer.update(dt);
+          if (boneco.fbx && atacando && boneco.golpeCodigo) golpeCodigo(boneco, tAtaque);
         }
 
         // o sol e a sombra seguem o jogador

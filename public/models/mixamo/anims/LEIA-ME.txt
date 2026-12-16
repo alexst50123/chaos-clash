@@ -1,0 +1,9 @@
+Animações de combate descarregadas do Mixamo (mixamo.com) vão para esta pasta.
+
+Ao descarregar cada animação, escolhe:  Format: FBX Binary (.fbx)   e   Skin: Without Skin
+Muda o nome do ficheiro para algo simples, sem espaços, por exemplo:  Slash_1.fbx  Slash_2.fbx  Stab_1.fbx  Chop_1.fbx
+
+Depois, no public/index.html, procura ANIMS_MIXAMO_EXTRA e escreve os nomes:
+    const ANIMS_MIXAMO_EXTRA = [ "Slash_1.fbx", "Slash_2.fbx", "Stab_1.fbx" ];
+
+Nomes com Slash, Chop, Stab, Slice ou Attack são usados como ataque (cada tipo de espada escolhe um).
