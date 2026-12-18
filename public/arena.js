@@ -973,6 +973,9 @@ async function pontes(g) {
 const BLOCO = `${DUN}floor_foundation_allsides.gltf`; // bloco de pedra 2,2 x 2,2 x 2
 const zonaO = (g, k) => ({ g, cx: ZONAS[k].x, cz: ZONAS[k].z, Y: ZONAS[k].h, jobs: [] });
 const P = (o, url, x, y, z, op) => o.jobs.push(put(o.g, url, o.cx + x, o.Y + y, o.cz + z, op));
+// ---- BAÚS: true = aparecem baús no mapa, false = nenhum ----
+const BAUS = false; // baus-menos
+const Pbau = (o, url, x, y, z, op) => { if (BAUS) P(o, url, x, y, z, op); };
 
 function blocoZ(o, x, z, w, d, h) {
   P(o, BLOCO, x, 0, z, { sx: w / 2.2, sz: d / 2.2, sy: h / 2 });
@@ -1057,7 +1060,7 @@ async function zonaRuinas(g) { // centro-duelo
   muralhaZ(o, r, 5, -19, 12, -19, { h: 1.8, pecas: p });
   muralhaZ(o, r, -19, 6, -19, 11, { h: 1.4, pecas: p });
   muralhaZ(o, r, 19, 6, 19, 11, { h: 3.0, pecas: p });
-  for (const [x, z] of [[-10, 17], [10, 17], [11, -16], [-11, -17]]) P(o, `${DUN}trunk_large_A.gltf`, x, 0, z, { ry: Math.floor(r() * 4) * (Math.PI / 2), solid: 'box' });
+  for (const [x, z] of [[-10, 17], [10, 17], [11, -16], [-11, -17]]) Pbau(o, `${DUN}trunk_large_A.gltf`, x, 0, z, { ry: Math.floor(r() * 4) * (Math.PI / 2), solid: 'box' });
   await Promise.all(o.jobs);
 }
 
@@ -1069,7 +1072,7 @@ async function zonaPlataformas(g) {
   blocoZ(o, -3, -8, 8, 4, 1.4);
   blocoZ(o, 6, -8, 4, 4, 2.6);
   muralhaZ(o, r, -8, -11, -8, -5, { h: 2.4 });
-  for (const [x, z] of [[1, 3.5], [-5, -4], [3, -3.8]]) P(o, `${DUN}trunk_large_A.gltf`, x, 0, z, { ry: Math.floor(r() * 4) * (Math.PI / 2), solid: 'box' });
+  for (const [x, z] of [[1, 3.5], [-5, -4], [3, -3.8]]) Pbau(o, `${DUN}trunk_large_A.gltf`, x, 0, z, { ry: Math.floor(r() * 4) * (Math.PI / 2), solid: 'box' });
   for (const [x, y, z] of [[5, 3.2, 6], [5, 3.2, 10], [6, 2.6, -6], [6, 2.6, -10]]) P(o, `${DUN}torch_lit.gltf`, x, y + 0.4, z, { s: 1.6, cast: false });
   await Promise.all(o.jobs);
 }
@@ -1116,7 +1119,7 @@ async function zonaCasteloHex(g) {
   edif(o, 'barracks', 'red', -21, 4, { w: 13, ry: FRENTE_HEX });
   edif(o, 'archeryrange', 'green', 21, 4, { w: 13, ry: FRENTE_HEX });
   for (const sx of [-19, 19]) edif(o, 'tower_catapult', 'blue', sx, -19, { w: 9, ry: FRENTE_HEX });
-  for (const [x, z] of [[-12, 12], [12, 14], [14, -4], [-14, -2]]) P(o, `${DUN}trunk_large_A.gltf`, x, 0, z, { ry: Math.floor(r() * 4) * (Math.PI / 2), s: 1.4, solid: 'box' });
+  for (const [x, z] of [[-12, 12], [12, 14], [14, -4], [-14, -2]]) Pbau(o, `${DUN}trunk_large_A.gltf`, x, 0, z, { ry: Math.floor(r() * 4) * (Math.PI / 2), s: 1.4, solid: 'box' });
   candeeiroZ(o, -5, 30);
   candeeiroZ(o, 5, 30);
   await Promise.all(o.jobs);
@@ -1161,7 +1164,7 @@ async function zonaMasmorra(g) {
     const toca = (j > 0 && hor[i][j - 1]) || (j < cols && hor[i][j]) || (i > 0 && ver[i - 1][j]) || (i < rows && ver[i][j]);
     if (toca) P(o, `${DUN}pillar.gltf`, x0 + j * cel, 0, z0 + i * cel, { sx: 0.65, sz: 0.65 });
   }
-  P(o, `${DUN}trunk_large_A.gltf`, x0 + cel / 2, 0, z0 + cel / 2, { solid: 'box' });
+  Pbau(o, `${DUN}trunk_large_A.gltf`, x0 + cel / 2, 0, z0 + cel / 2, { solid: 'box' });
   P(o, `${DUN}key.gltf`, x0 + cel / 2, 1.25, z0 + cel / 2, { s: 1.5, cast: false });
   P(o, `${DUN}torch_lit.gltf`, x0 + (meio - 0.5) * cel + 0.3, 0.4, z0 + rows * cel + 1.2, { s: 1.6, cast: false });
   P(o, `${DUN}torch_lit.gltf`, x0 + (meio + 1.5) * cel - 0.3, 0.4, z0 + rows * cel + 1.2, { s: 1.6, cast: false });

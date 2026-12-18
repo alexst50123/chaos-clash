@@ -909,12 +909,12 @@
     const PASTA_ANIMACOES = "models/animations/";
 
     const PERSONAGENS = [
-      { nome: "Marinheiro (Roblox)", roblox: "marinheiro" },
-      { nome: "Mago (Roblox)", roblox: "mago" },
-      { nome: "Esqueleto (Roblox)", roblox: "esqueleto" },
-      { nome: "Cavaleiro (Roblox)", roblox: "cavaleiro" },
-      { nome: "Viking (Roblox)", roblox: "viking" },
-      { nome: "Demónio (Roblox)", roblox: "demonio" },
+      { nome: "Marinheiro", roblox: "marinheiro" },
+      { nome: "Mago", roblox: "mago" },
+      { nome: "Esqueleto", roblox: "esqueleto" },
+      { nome: "Cavaleiro", roblox: "cavaleiro" },
+      { nome: "Viking", roblox: "viking" },
+      { nome: "Demónio", roblox: "demonio" },
     ];
 
     // >>> Se o ficheiro de animações tiver outro nome, escreve aqui o nome exato <<<
@@ -1132,7 +1132,7 @@
     // roblox-v4
     const ROBLOX_ALTURA = 1.75;                       // altura no jogo (unidades); o boneco tem 5.2 "studs"
     const ROBLOX_ESCALA = ROBLOX_ALTURA / 5.2;
-    const ROBLOX_STANCE = [-0.45, -0.15, -1.25, 0, 0, 0, 0, 0.05, 0.1]; // postura com a espada
+    const ROBLOX_STANCE = [-0.3, -0.05, -0.9, -0.2, 0, 0, 0, 0.05, 0.1]; // postura com a espada // espada-v2
     // ataque: [tempo, ombroD.x, ombroD.z, cotoveloD.x, pulsoD.x, cintura.y, cintura.x, corpo.y, ombroE.x, ombroE.z]
     const ROBLOX_ATAQUES = {
       chop: { dur: 0.9, keys: [
@@ -2068,8 +2068,8 @@
 
       // braços (postura com a espada) + balanço de corrida
       let P = ROBLOX_STANCE.slice();
-      let pulso = 0, cinY = torcao, cinX = 0, corpoY = 0, oE = 0.05 + (v > 0.3 ? A * f : Math.sin(rb.t * 2.2) * 0.03), oEz = 0.1, cE = -0.25 - 0.5 * k;
-      let oD = -0.45 - (v > 0.3 ? 0.25 * A * f : 0), oDz = -0.15, cD = -1.25 + (v > 0.3 ? 0.12 * f : 0);
+      let pulso = -0.2, cinY = torcao, cinX = 0, corpoY = 0, oE = 0.05 + (v > 0.3 ? A * f : Math.sin(rb.t * 2.2) * 0.03), oEz = 0.1, cE = -0.25 - 0.5 * k;
+      let oD = -0.3 - (v > 0.3 ? 0.25 * A * f : 0), oDz = -0.05, cD = -0.9 + (v > 0.3 ? 0.12 * f : 0);
       if (noAr) { oE = -2.4; oEz = 0.3; oD = -0.8; cD = -1.0; }
       if (!loco) {
         const tipo = tipoAtaqueRB(est), def = ROBLOX_ATAQUES[tipo];
