@@ -11,6 +11,24 @@
     #info { top: 10px; left: 10px; }
     #estado { top: 10px; right: 10px; text-align: right; max-width: 420px; }
     #local { bottom: 10px; left: 10px; }
+        #menu { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; padding-left: 4vw;
+            background: linear-gradient(90deg, rgba(8,12,22,.88) 0%, rgba(8,12,22,.55) 38%, rgba(8,12,22,0) 70%); color: #fff; }
+    .menuCaixa { width: 330px; max-height: 94vh; overflow-y: auto; box-sizing: border-box; padding: 20px 22px;
+                 background: rgba(14,19,34,.9); border: 1px solid rgba(255,255,255,.15); border-radius: 14px; }
+    .menuCaixa h1 { margin: 0 0 12px; font-size: 26px; letter-spacing: 3px; text-align: center; color: #ffd24a; }
+    .menuCaixa label { display: block; margin: 12px 0 5px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #9fb0d0; }
+    .menuCaixa input[type=text] { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid #44527a;
+                                  background: #0b1020; color: #fff; font-size: 15px; }
+    .menuCaixa input[type=range] { width: 100%; }
+    .menuCaixa button { cursor: pointer; border-radius: 8px; border: 2px solid #44527a; background: #1b2540; color: #fff; padding: 6px 9px; font-size: 13px; }
+    .menuCaixa button:hover { background: #26345c; }
+    .menuCaixa button.on { background: #35508f; border-color: #ffd24a; }
+    .menuCaixa .linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .menuCaixa .linha span { flex: 1; text-align: center; font-weight: bold; }
+    .menuCaixa .grelha { display: flex; flex-wrap: wrap; gap: 6px; }
+    .menuCaixa button.grande { width: 100%; margin-top: 18px; padding: 12px; font-size: 18px; font-weight: bold; letter-spacing: 2px; background: #2e9d4f; border-color: #54d17a; }
+    .menuCaixa button.grande:hover { background: #38b95e; }
+    .menuCaixa .dica { margin-top: 10px; font-size: 11px; color: #8896b8; text-align: center; }
   </style>
 </head>
 <body>
@@ -21,6 +39,25 @@
     T Y descer/subir a espada na mão</div>
   <div id="estado" class="painel">A carregar...</div>
   <div id="local" class="painel">Local: ...</div>
+    <div id="menu">
+    <div class="menuCaixa">
+      <h1>CHAOS CLASH</h1>
+      <label>Nome</label>
+      <input id="mNome" type="text" maxlength="16" placeholder="O teu nome" autocomplete="off">
+      <label>Personagem</label>
+      <div class="linha"><button id="mPersEsq">◀</button><span id="mPersNome"></span><button id="mPersDir">▶</button></div>
+      <label>Espada</label>
+      <div id="mEspadas" class="grelha"></div>
+      <label>Raridade</label>
+      <div id="mRaridades" class="grelha"></div>
+      <label>Sensibilidade do rato: <b id="mSensVal"></b></label>
+      <input id="mSens" type="range" min="0.3" max="2.5" step="0.1">
+      <label>Volume: <b id="mVolVal"></b></label>
+      <input id="mVol" type="range" min="0" max="100" step="5">
+      <button id="mJogar" class="grande">JOGAR</button>
+      <div class="dica">Esc abre este menu · WASD mover · Espaço saltar · Clique atacar</div>
+    </div>
+  </div>
 
   <script type="importmap">
     { "imports": {
@@ -2288,6 +2325,74 @@
         atualizarEstado();
       }
     }
+        // ---------- MENU (nome, personagem, espada, definições) ----------
+    const JOGADOR = { nome: "", sens: 1, volume: 70 };   // sens: multiplicador do rato; volume: 0-100 (para quando houver sons)
+    window.JOGADOR = JOGADOR;
+    let menuAberto = true, jaJogou = false;
+    const menuEl = document.getElementById("menu");
+    const $m = (id) => document.getElementById(id);
+    const guardarMenu = () => {
+      try { localStorage.setItem("chaosclash_menu", JSON.stringify({ ...JOGADOR, pers: personagemAtual, tipo: tipoAtual, rar: raridadeAtual })); } catch (e) {}
+    };
+    try {   // repõe o que ficou guardado da última vez
+      const s = JSON.parse(localStorage.getItem("chaosclash_menu") || "null");
+      if (s) {
+        if (typeof s.nome === "string") JOGADOR.nome = s.nome.slice(0, 16);
+        if (Number.isFinite(s.sens)) JOGADOR.sens = Math.min(2.5, Math.max(0.3, s.sens));
+        if (Number.isFinite(s.volume)) JOGADOR.volume = Math.min(100, Math.max(0, s.volume));
+        if (DESENHOS[s.tipo]) tipoAtual = s.tipo;
+        if (RARIDADES[s.rar]) raridadeAtual = s.rar;
+        if (Number.isInteger(s.pers) && PERSONAGENS[s.pers]) personagemAtual = s.pers;
+      }
+    } catch (e) {}
+    $m("mNome").value = JOGADOR.nome;
+    $m("mSens").value = JOGADOR.sens;
+    $m("mVol").value = JOGADOR.volume;
+
+    function atualizarMenu() {
+      $m("mPersNome").textContent = PERSONAGENS[personagemAtual].nome + "  (" + (personagemAtual + 1) + "/" + PERSONAGENS.length + ")";
+      $m("mSensVal").textContent = JOGADOR.sens.toFixed(1) + "x";
+      $m("mVolVal").textContent = Math.round(JOGADOR.volume) + "%";
+      for (const b of document.querySelectorAll("#mEspadas button")) b.classList.toggle("on", b.dataset.k === tipoAtual);
+      for (const b of document.querySelectorAll("#mRaridades button")) b.classList.toggle("on", b.dataset.k === raridadeAtual);
+    }
+    for (const [k, nome] of Object.entries(DESENHOS)) {
+      const b = document.createElement("button");
+      b.textContent = nome; b.dataset.k = k;
+      b.onclick = () => { tipoAtual = k; montarEspada(); atualizarEstado(); atualizarMenu(); guardarMenu(); };
+      $m("mEspadas").appendChild(b);
+    }
+    for (const [k, r] of Object.entries(RARIDADES)) {
+      const b = document.createElement("button");
+      b.textContent = r.nome; b.dataset.k = k;
+      b.style.borderColor = "#" + r.lamina.toString(16).padStart(6, "0");
+      b.onclick = () => { raridadeAtual = k; montarEspada(); atualizarEstado(); atualizarMenu(); guardarMenu(); };
+      $m("mRaridades").appendChild(b);
+    }
+    $m("mPersEsq").onclick = () => { mudarPersonagem(-1); atualizarMenu(); guardarMenu(); };
+    $m("mPersDir").onclick = () => { mudarPersonagem(1); atualizarMenu(); guardarMenu(); };
+    $m("mNome").oninput = () => { JOGADOR.nome = $m("mNome").value.trim().slice(0, 16); guardarMenu(); };
+    $m("mNome").onkeydown = (e) => { if (e.key === "Enter") $m("mJogar").click(); };
+    $m("mSens").oninput = () => { JOGADOR.sens = parseFloat($m("mSens").value); atualizarMenu(); guardarMenu(); };
+    $m("mVol").oninput = () => { JOGADOR.volume = parseFloat($m("mVol").value); atualizarMenu(); guardarMenu(); };
+
+    function abrirMenu() {
+      menuAberto = true;
+      menuEl.style.display = "flex";
+      $m("mJogar").textContent = jaJogou ? "CONTINUAR" : "JOGAR";
+      atualizarMenu();
+    }
+    $m("mJogar").onclick = () => {
+      jaJogou = true;
+      menuAberto = false;
+      menuEl.style.display = "none";
+      try { const p = renderer.domElement.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    };
+    // Esc (o browser larga o rato) volta a abrir o menu
+    document.addEventListener("pointerlockchange", () => {
+      if (document.pointerLockElement !== renderer.domElement && jaJogou && !menuAberto) abrirMenu();
+    });
+    atualizarMenu();
     montarJogador();
 
     // Toca uma animação com transição suave
@@ -2315,6 +2420,7 @@
     const _rot = new THREE.Quaternion();
 
     addEventListener("keydown", (e) => {
+       if (menuAberto) return;   // a escrever no menu: as teclas não mexem no jogo
       keys[e.code] = true;
       const raridades = { Digit1: "comum", Digit2: "rara", Digit3: "epica", Digit4: "lendaria" };
       if (raridades[e.code]) { raridadeAtual = raridades[e.code]; montarEspada(); }
@@ -2350,8 +2456,8 @@
     renderer.domElement.addEventListener("click", () => renderer.domElement.requestPointerLock());
     addEventListener("mousemove", (e) => {
       if (document.pointerLockElement !== renderer.domElement) return;
-      yaw -= e.movementX * 0.0025;
-      pitch += e.movementY * 0.0025;
+      yaw -= e.movementX * 0.0025 * JOGADOR.sens;
+      pitch += e.movementY * 0.0025 * JOGADOR.sens;
       pitch = Math.max(0.05, Math.min(1.2, pitch));
     });
 
