@@ -1132,7 +1132,7 @@
     // roblox-v4
     const ROBLOX_ALTURA = 1.75;                       // altura no jogo (unidades); o boneco tem 5.2 "studs"
     const ROBLOX_ESCALA = ROBLOX_ALTURA / 5.2;
-    const ROBLOX_STANCE = [-0.3, -0.05, -0.9, -0.2, 0, 0, 0, 0.05, 0.1]; // postura com a espada // espada-v2
+    const ROBLOX_STANCE = [-0.3, -0.05, -0.9, 0, 0, 0, 0, 0.05, 0.1]; // postura com a espada // espada-v2
     // ataque: [tempo, ombroD.x, ombroD.z, cotoveloD.x, pulsoD.x, cintura.y, cintura.x, corpo.y, ombroE.x, ombroE.z]
     const ROBLOX_ATAQUES = {
       chop: { dur: 0.9, keys: [
@@ -1183,7 +1183,8 @@
 
     // base da espada na mão: a lâmina aponta para cima e para a frente quando o antebraço está para a frente
     const ROBLOX_BASE_ESPADA = (() => {
-      const Y = new THREE.Vector3(0, -0.7071, 0.7071), Z = new THREE.Vector3(1, 0, 0);
+      const ANG = 50 * Math.PI / 180; // espada-v3  (0 = lâmina segue o antebraço; mais graus = lâmina mais para cima)
+      const Y = new THREE.Vector3(0, -Math.cos(ANG), Math.sin(ANG)), Z = new THREE.Vector3(-1, 0, 0);
       const X = new THREE.Vector3().crossVectors(Y, Z).normalize();
       return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
     })();
@@ -2068,7 +2069,7 @@
 
       // braços (postura com a espada) + balanço de corrida
       let P = ROBLOX_STANCE.slice();
-      let pulso = -0.2, cinY = torcao, cinX = 0, corpoY = 0, oE = 0.05 + (v > 0.3 ? A * f : Math.sin(rb.t * 2.2) * 0.03), oEz = 0.1, cE = -0.25 - 0.5 * k;
+      let pulso = 0, cinY = torcao, cinX = 0, corpoY = 0, oE = 0.05 + (v > 0.3 ? A * f : Math.sin(rb.t * 2.2) * 0.03), oEz = 0.1, cE = -0.25 - 0.5 * k;
       let oD = -0.3 - (v > 0.3 ? 0.25 * A * f : 0), oDz = -0.05, cD = -0.9 + (v > 0.3 ? 0.12 * f : 0);
       if (noAr) { oE = -2.4; oEz = 0.3; oD = -0.8; cD = -1.0; }
       if (!loco) {
