@@ -1066,6 +1066,7 @@ async function zonaRuinas(g) { // centro-duelo
 
 async function zonaPlataformas(g) {
   const o = zonaO(g, 'plataformas'), r = rng(SEED + 2);
+  return; // plataformas tiradas
   blocoZ(o, -7, 8, 6, 6, 1.0);
   blocoZ(o, -1, 8, 5, 5, 2.0);
   blocoZ(o, 5, 8, 5, 5, 3.2);
