@@ -84,6 +84,9 @@ const QUALS = {
 };
 const QUAL = QUALS[QUALIDADE] || QUALS.media;
 
+// ---- ÁRVORES: fração da floresta que se tira (0 = nenhuma, 0.4 = 40%, 0.7 = 70%) ----
+const ARVORES_REMOVER = 0.4; // arvores-menos
+
 // ===================== DADOS PARTILHADOS =====================
 const colisores = []; // { tipo:"caixa", x0,x1,z0,z1, top }  ou  { tipo:"cil", x,z,r, top }  (top = altura absoluta)
 const zonasAgua = []; // a água agora vem do próprio terreno; fica vazio
@@ -311,9 +314,12 @@ function gerarPlano() {
     const pn = fbm(x * 1.7 + 9, z * 1.7 - 4);
     const pinho = Math.hypot(x, z) < 82 ? pn > S.pinhoLimiar[0] : pn > S.pinhoLimiar[1];
     const alt = pinho ? 11 + r() * 7 : S.altComum[0] + r() * (S.altComum[1] - S.altComum[0]);
-    out.arvores.push({ x, y: h - 0.15, z, alt, pinho, ry: r() * Math.PI * 2 });
-    out.cols.push({ tipo: 'cil', x, z, r: Math.max(0.4, 0.035 * alt), top: h + 60 });
+    const ry = r() * Math.PI * 2;
     n++;
+    // tira uma parte das árvores (a escolha é fixa por posição, por isso é igual para todos os jogadores)
+    if (hash2(Math.floor(x * 7), Math.floor(z * 7)) < ARVORES_REMOVER) continue;
+    out.arvores.push({ x, y: h - 0.15, z, alt, pinho, ry });
+    out.cols.push({ tipo: 'cil', x, z, r: Math.max(0.4, 0.035 * alt), top: h + 60 });
   }
   // árvore na ilha do lago
   {
