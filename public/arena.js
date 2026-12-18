@@ -84,6 +84,9 @@ const QUALS = {
 };
 const QUAL = QUALS[QUALIDADE] || QUALS.media;
 
+// ---- ROCHAS SOLTAS pelo mapa: quantas ficam (0 = nenhuma; o máximo era 380) ----
+const ROCHAS_SOLTAS = 0; // rochas-menos
+
 // ---- ÁRVORES: fração da floresta que se tira (0 = nenhuma, 0.4 = 40%, 0.7 = 70%) ----
 const ARVORES_REMOVER = 0.4; // arvores-menos
 
@@ -332,7 +335,8 @@ function gerarPlano() {
     const [x, z] = emDisco(262);
     const h = alturaTerreno(x, z);
     if (h < -0.2 || !livre(x, z, 0.5)) continue;
-    rocha(x, z, h, 2 + r() * 4);
+    const w = 2 + r() * 4;
+    if (n < ROCHAS_SOLTAS) rocha(x, z, h, w); else r();
     n++;
   }
   // rochas grandes ao longo do penhasco interior e da costa (dão o aspeto de parede de pedra)
@@ -1054,7 +1058,6 @@ async function zonaRuinas(g) { // centro-duelo
   muralhaZ(o, r, -19, 6, -19, 11, { h: 1.4, pecas: p });
   muralhaZ(o, r, 19, 6, 19, 11, { h: 3.0, pecas: p });
   for (const [x, z] of [[-10, 17], [10, 17], [11, -16], [-11, -17]]) P(o, `${DUN}trunk_large_A.gltf`, x, 0, z, { ry: Math.floor(r() * 4) * (Math.PI / 2), solid: 'box' });
-  for (const [x, z, ry] of [[-18, -3, Math.PI / 2], [19, -14, 0], [-17, 15, 0], [17, 16, Math.PI / 2]]) P(o, `${DUN}rubble_large.gltf`, x, 0, z, { ry, solid: 'box' });
   await Promise.all(o.jobs);
 }
 
