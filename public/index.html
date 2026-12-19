@@ -56,6 +56,7 @@
     aviso.style.cssText = "position:fixed;bottom:50px;left:10px;z-index:99;background:#222;color:#fff;padding:6px 10px;border-radius:6px;font:14px sans-serif";
     aviso.textContent = "Mundo: a carregar...";
     document.body.appendChild(aviso);
+    aviso.style.display = "none";
     import("./arena.js")
       .then((m) => m.buildArena({ scene, renderer, camera, sun }))
       .then((a) => {
@@ -64,10 +65,13 @@
         colisores.push(...a.colisores);
         ZONAS_AGUA.push(...a.zonasAgua);
         aviso.remove();
+        window.__mundoPronto = true;
       })
       .catch((e) => {
         console.error("Arena falhou:", e);
         aviso.style.background = "#c00";
+        aviso.style.display = "block";
+        window.__mundoPronto = true;
         aviso.textContent = "Arena falhou: " + (e && e.message ? e.message : e);
       });
     // ---------- Luzes ----------
