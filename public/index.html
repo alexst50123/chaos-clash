@@ -11,24 +11,7 @@
     #info { top: 10px; left: 10px; }
     #estado { top: 10px; right: 10px; text-align: right; max-width: 420px; }
     #local { bottom: 10px; left: 10px; }
-        #menu { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; padding-left: 4vw;
-            background: linear-gradient(90deg, rgba(8,12,22,.88) 0%, rgba(8,12,22,.55) 38%, rgba(8,12,22,0) 70%); color: #fff; }
-    .menuCaixa { width: 330px; max-height: 94vh; overflow-y: auto; box-sizing: border-box; padding: 20px 22px;
-                 background: rgba(14,19,34,.9); border: 1px solid rgba(255,255,255,.15); border-radius: 14px; }
-    .menuCaixa h1 { margin: 0 0 12px; font-size: 26px; letter-spacing: 3px; text-align: center; color: #ffd24a; }
-    .menuCaixa label { display: block; margin: 12px 0 5px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #9fb0d0; }
-    .menuCaixa input[type=text] { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid #44527a;
-                                  background: #0b1020; color: #fff; font-size: 15px; }
-    .menuCaixa input[type=range] { width: 100%; }
-    .menuCaixa button { cursor: pointer; border-radius: 8px; border: 2px solid #44527a; background: #1b2540; color: #fff; padding: 6px 9px; font-size: 13px; }
-    .menuCaixa button:hover { background: #26345c; }
-    .menuCaixa button.on { background: #35508f; border-color: #ffd24a; }
-    .menuCaixa .linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .menuCaixa .linha span { flex: 1; text-align: center; font-weight: bold; }
-    .menuCaixa .grelha { display: flex; flex-wrap: wrap; gap: 6px; }
-    .menuCaixa button.grande { width: 100%; margin-top: 18px; padding: 12px; font-size: 18px; font-weight: bold; letter-spacing: 2px; background: #2e9d4f; border-color: #54d17a; }
-    .menuCaixa button.grande:hover { background: #38b95e; }
-    .menuCaixa .dica { margin-top: 10px; font-size: 11px; color: #8896b8; text-align: center; }
+        
   </style>
 </head>
 <body>
@@ -39,25 +22,7 @@
     T Y descer/subir a espada na mão</div>
   <div id="estado" class="painel">A carregar...</div>
   <div id="local" class="painel">Local: ...</div>
-    <div id="menu">
-    <div class="menuCaixa">
-      <h1>CHAOS CLASH</h1>
-      <label>Nome</label>
-      <input id="mNome" type="text" maxlength="16" placeholder="O teu nome" autocomplete="off">
-      <label>Personagem</label>
-      <div class="linha"><button id="mPersEsq">◀</button><span id="mPersNome"></span><button id="mPersDir">▶</button></div>
-      <label>Espada</label>
-      <div id="mEspadas" class="grelha"></div>
-      <label>Raridade</label>
-      <div id="mRaridades" class="grelha"></div>
-      <label>Sensibilidade do rato: <b id="mSensVal"></b></label>
-      <input id="mSens" type="range" min="0.3" max="2.5" step="0.1">
-      <label>Volume: <b id="mVolVal"></b></label>
-      <input id="mVol" type="range" min="0" max="100" step="5">
-      <button id="mJogar" class="grande">JOGAR</button>
-      <div class="dica">Esc abre este menu · WASD mover · Espaço saltar · Clique atacar</div>
-    </div>
-  </div>
+    
 
   <script type="importmap">
     { "imports": {
@@ -2325,16 +2290,86 @@
         atualizarEstado();
       }
     }
-        // ---------- MENU (nome, personagem, espada, definições) ----------
+           // ---------- CARREGAMENTO + MENU (nome, personagem, espada, definições) ----------
     const JOGADOR = { nome: "", sens: 1, volume: 70 };   // sens: multiplicador do rato; volume: 0-100 (para quando houver sons)
     window.JOGADOR = JOGADOR;
     let menuAberto = true, jaJogou = false;
-    const menuEl = document.getElementById("menu");
     const $m = (id) => document.getElementById(id);
+    const menuEl = $m("menu");
+
+    function fundoSVG() {
+      let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      const W = 1600, H = 900, f = (n) => n.toFixed(0);
+      let o = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">';
+      o += '<defs>' +
+        '<linearGradient id="fc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14060c"/><stop offset=".4" stop-color="#4b0f1a"/><stop offset=".7" stop-color="#b8321c"/><stop offset="1" stop-color="#ff9a2e"/></linearGradient>' +
+        '<radialGradient id="fg" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff2c0"/><stop offset=".25" stop-color="#ffb23a" stop-opacity=".9"/><stop offset="1" stop-color="#ff5a1a" stop-opacity="0"/></radialGradient>' +
+        '<radialGradient id="fv" cx=".6" cy=".55" r=".75"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".78"/></radialGradient>' +
+        '<linearGradient id="fch" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1210"/><stop offset="1" stop-color="#0b0507"/></linearGradient>' +
+        '<linearGradient id="fch2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a2a" stop-opacity=".55"/><stop offset="1" stop-color="#ff5a1a" stop-opacity="0"/></linearGradient></defs>';
+      o += '<rect width="' + W + '" height="' + H + '" fill="url(#fc)"/>';
+      o += '<circle cx="1135" cy="470" r="420" fill="url(#fg)"/>';
+      for (let i = 0; i < 9; i++) o += '<ellipse cx="' + f(rnd() * W) + '" cy="' + f(60 + rnd() * 300) + '" rx="' + f(180 + rnd() * 240) + '" ry="' + f(18 + rnd() * 26) + '" fill="#1a0508" opacity="' + (0.25 + rnd() * 0.3).toFixed(2) + '"/>';
+      // coliseu ao fundo: muro com arcos acesos e bandeiras
+      o += '<rect x="0" y="470" width="' + W + '" height="190" fill="#160809"/><rect x="0" y="448" width="' + W + '" height="26" fill="#1d0b0c"/>';
+      for (let x = 0; x < W; x += 36) o += '<rect x="' + x + '" y="436" width="20" height="14" fill="#1d0b0c"/>';
+      for (let x = 30; x < W; x += 110) o += '<path d="M' + x + ',650 L' + x + ',560 A27,27 0 0 1 ' + (x + 54) + ',560 L' + (x + 54) + ',650 Z" fill="url(#fch2)"/>';
+      for (const x of [200, 560, 930, 1290, 1520]) o += '<rect x="' + x + '" y="452" width="26" height="86" fill="#8e1420"/><polygon points="' + x + ',538 ' + (x + 13) + ',524 ' + (x + 26) + ',538" fill="#8e1420"/><rect x="' + (x + 10) + '" y="466" width="6" height="26" fill="#ffc766" opacity=".8"/>';
+      for (const x of [120, 1480]) o += '<rect x="' + x + '" y="360" width="70" height="300" fill="#120607"/>' + '<ellipse cx="' + (x + 35) + '" cy="346" rx="30" ry="46" fill="url(#fg)"/><ellipse cx="' + (x + 35) + '" cy="352" rx="11" ry="24" fill="#ffd77a"/>';
+      // chão da arena
+      o += '<rect x="0" y="650" width="' + W + '" height="250" fill="url(#fch)"/>';
+      o += '<ellipse cx="1135" cy="748" rx="520" ry="46" fill="#ff7a22" opacity=".30"/>';
+      for (let i = 0; i < 9; i++) o += '<line x1="0" y1="' + f(668 + i * i * 3.4) + '" x2="' + W + '" y2="' + f(668 + i * i * 3.4) + '" stroke="#000" stroke-opacity=".35" stroke-width="2"/>';
+      for (let i = 0; i < 14; i++) { const x = 500 + rnd() * 1000, y = 690 + rnd() * 160; o += '<path d="M' + f(x) + ',' + f(y) + ' l' + f(18 + rnd() * 30) + ',' + f(rnd() * 12 - 6) + ' l' + f(10 + rnd() * 20) + ',' + f(rnd() * 14) + '" stroke="#000" stroke-opacity=".5" stroke-width="2" fill="none"/>'; }
+      // lutadores estilo Roblox (silhuetas de perfil); cada membro é um bloco entre duas articulações
+      const U = 64, GY = 836, C = [1135, 392];
+      const silL = 'fill="#1b0c10" stroke="#ff8a2a" stroke-opacity=".6" stroke-width="2.5" stroke-linejoin="round"';
+      const sil = 'fill="#0a0406" stroke="#ff8a2a" stroke-opacity=".6" stroke-width="2.5" stroke-linejoin="round"';
+      const bloco = (x1, y1, x2, y2, w, cl) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy) || 1, nx = -dy / l * w / 2, ny = dx / l * w / 2;
+        return '<polygon points="' + [x1 + nx, y1 + ny, x2 + nx, y2 + ny, x2 - nx, y2 - ny, x1 - nx, y1 - ny].map((n) => n.toFixed(1)).join(' ') + '" ' + (cl ? silL : sil) + '/>'; };
+      const lutador = (x0, dir) => {
+        const P = (u, v) => [x0 + dir * u * U, GY + v * U];       // coordenadas em "studs": u para a frente, v para cima (negativo)
+        const j = (u, v) => P(u, v);
+        let g = '<ellipse cx="' + x0 + '" cy="' + (GY + 6) + '" rx="' + (2.3 * U) + '" ry="14" fill="#000" opacity=".55"/>';
+        const seg = (a, b, w, cl) => bloco(a[0], a[1], b[0], b[1], w * U, cl);
+        const hip = j(0, -2.3), ombro = j(0.55, -4.0), cab = j(0.8, -4.7);
+        g += seg(j(-0.3, -2.3), j(-1.0, -1.2), 1.0) + seg(j(-1.0, -1.2), j(-1.9, -0.05), 1.0);        // perna de trás
+        g += seg(j(0.35, -2.3), j(1.15, -1.25), 1.0) + seg(j(1.15, -1.25), j(1.45, -0.05), 1.0);      // perna da frente
+        g += seg(j(0.2, -3.7), j(-0.5, -3.2), 0.9, 1) + seg(j(-0.5, -3.2), j(-0.95, -2.55), 0.9, 1);        // braço de trás
+        g += seg(hip, ombro, 1.9);                                                                      // tronco
+        const mao = j(2.0, -4.95);
+        g += seg(j(0.75, -3.75), j(1.6, -4.15), 0.9, 1) + seg(j(1.6, -4.15), mao, 0.9, 1);                  // braço da espada
+        const [hx, hy] = cab; const h = 0.5 * U;
+        g += '<polygon points="' + [hx - h, hy - h, hx + h, hy - h, hx + h, hy + h, hx - h, hy + h].map((n, i) => n.toFixed(1)).join(' ').replace(/(\S+) (\S+) (\S+) (\S+) (\S+) (\S+) (\S+) (\S+)/, '$1,$2 $3,$4 $5,$6 $7,$8') + '" ' + sil + '/>';
+        const sp = (u0, du, alt) => { const a = j(u0, -5.2), b = j(u0 + du * 0.5, -5.2 - alt), c = j(u0 + du, -5.2); return a[0].toFixed(1) + ',' + a[1].toFixed(1) + ' ' + b[0].toFixed(1) + ',' + b[1].toFixed(1) + ' ' + c[0].toFixed(1) + ',' + c[1].toFixed(1); };
+        g += '<polygon points="' + sp(0.3, 0.45, 0.7) + ' ' + sp(0.7, 0.45, 0.95) + ' ' + sp(1.1, 0.45, 0.65) + '" fill="#0a0406" stroke="#ff8a2a" stroke-opacity=".5" stroke-width="2"/>';
+        return { svg: g, mao };
+      };
+      const A = lutador(930, 1), B = lutador(1340, -1);
+      o += A.svg + B.svg;
+      // espadas a chocar no ponto C
+      const lamina = (m) => { const dx = C[0] - m[0], dy = C[1] - m[1]; const ex = m[0] + dx * 2.35, ey = m[1] + dy * 2.35;
+        return '<line x1="' + m[0].toFixed(0) + '" y1="' + m[1].toFixed(0) + '" x2="' + ex.toFixed(0) + '" y2="' + ey.toFixed(0) + '" stroke="#e8edf5" stroke-width="9" stroke-linecap="round"/><line x1="' + m[0].toFixed(0) + '" y1="' + m[1].toFixed(0) + '" x2="' + ex.toFixed(0) + '" y2="' + ey.toFixed(0) + '" stroke="#7d8da6" stroke-width="3" stroke-linecap="round"/><circle cx="' + m[0].toFixed(0) + '" cy="' + m[1].toFixed(0) + '" r="9" fill="#ff8a2a"/>'; };
+      o += '<circle cx="' + C[0] + '" cy="' + C[1] + '" r="170" fill="url(#fg)"/>';
+      o += lamina(A.mao) + lamina(B.mao);
+      for (let i = 0; i < 22; i++) { const a = rnd() * Math.PI * 2, l = 40 + rnd() * 130; o += '<line x1="' + C[0] + '" y1="' + C[1] + '" x2="' + f(C[0] + Math.cos(a) * l) + '" y2="' + f(C[1] + Math.sin(a) * l) + '" stroke="#ffe9a0" stroke-width="' + (1 + rnd() * 3).toFixed(1) + '" stroke-linecap="round" opacity="' + (0.5 + rnd() * 0.5).toFixed(2) + '"/>'; }
+      o += '<circle cx="' + C[0] + '" cy="' + C[1] + '" r="20" fill="#fff8d6"/>';
+      // brasas a subir
+      for (let i = 0; i < 140; i++) { const x = rnd() * W, y = 120 + rnd() * 760, r = 0.8 + rnd() * 2.6; o += '<circle cx="' + f(x) + '" cy="' + f(y) + '" r="' + r.toFixed(1) + '" fill="' + (rnd() < 0.5 ? '#ffb23a' : '#ff6a2a') + '" opacity="' + (0.25 + rnd() * 0.7).toFixed(2) + '"/>'; }
+      o += '<rect width="' + W + '" height="' + H + '" fill="url(#fv)"/>';
+      o += '</svg>';
+      return o;
+    }
+
+    // fundo: se existir public/fundo.jpg usa essa imagem; senão fica o desenho acima
+    $m("mFundo").innerHTML = fundoSVG();
+    { const im = new Image(); im.onload = () => { $m("mFundo").innerHTML = ""; $m("mFundo").style.backgroundImage = "url(fundo.jpg)"; }; im.src = "fundo.jpg"; }
+
+    // ----- definições guardadas -----
     const guardarMenu = () => {
       try { localStorage.setItem("chaosclash_menu", JSON.stringify({ ...JOGADOR, pers: personagemAtual, tipo: tipoAtual, rar: raridadeAtual })); } catch (e) {}
     };
-    try {   // repõe o que ficou guardado da última vez
+    try {
       const s = JSON.parse(localStorage.getItem("chaosclash_menu") || "null");
       if (s) {
         if (typeof s.nome === "string") JOGADOR.nome = s.nome.slice(0, 16);
@@ -2349,50 +2384,194 @@
     $m("mSens").value = JOGADOR.sens;
     $m("mVol").value = JOGADOR.volume;
 
-    function atualizarMenu() {
-      $m("mPersNome").textContent = PERSONAGENS[personagemAtual].nome + "  (" + (personagemAtual + 1) + "/" + PERSONAGENS.length + ")";
+    // ----- ecrã de carregamento -----
+    const DICAS = ["Clica com o botão esquerdo do rato para atacar.", "Espaço para saltar, WASD para andar.", "Carrega em Esc para abrir o menu.",
+                   "Podes mudar de personagem e de espada quando quiseres no menu.", "Há espadas de 4 raridades: comum, rara, épica e lendária."];
+    let progresso = 0, carregarFechado = false, dicaI = 0;
+    const tInicio = performance.now();
+    $m("cDica").textContent = DICAS[0];
+    setInterval(() => { dicaI = (dicaI + 1) % DICAS.length; $m("cDica").textContent = DICAS[dicaI]; }, 2800);
+    function fecharCarregamento() {
+      carregarFechado = true;
+      $m("cProg").style.width = "100%";
+      $m("cTexto").textContent = "Pronto!";
+      requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
+        $m("carregar").classList.add("some");
+        setTimeout(() => { $m("carregar").style.display = "none"; }, 700);
+      }, 350)));
+    }
+    const timerCarregar = setInterval(() => {
+      if (carregarFechado) return clearInterval(timerCarregar);
+      const decorrido = performance.now() - tInicio;
+      const mundo = !!window.__mundoPronto, boneco_ = !!(boneco && boneco.rb);
+      if (mundo && boneco_ && decorrido > 1500) { clearInterval(timerCarregar); return fecharCarregamento(); }
+      if (decorrido > 60000) { clearInterval(timerCarregar); return fecharCarregamento(); }   // segurança: nunca fica preso
+      progresso += (0.92 - progresso) * 0.02;
+      $m("cProg").style.width = Math.round(progresso * 100) + "%";
+      $m("cTexto").textContent = !mundo ? "A carregar o mundo..." : "A montar o personagem...";
+    }, 100);
+
+    // ----- ecrãs -----
+    function mostrarTela(id) {
+      for (const t of menuEl.querySelectorAll(".tela")) t.classList.toggle("ativa", t.id === id);
+      if (id === "telaEquip") abrirEquip(); else pararPrev();
+      if (id === "telaPrincipal") atualizarResumo();
+    }
+    function atualizarResumo() {
+      $m("mResumo").textContent = PERSONAGENS[personagemAtual].nome + "  ·  " + DESENHOS[tipoAtual] + " (" + RARIDADES[raridadeAtual].nome + ")";
+    }
+    function atualizarDef() {
       $m("mSensVal").textContent = JOGADOR.sens.toFixed(1) + "x";
       $m("mVolVal").textContent = Math.round(JOGADOR.volume) + "%";
-      for (const b of document.querySelectorAll("#mEspadas button")) b.classList.toggle("on", b.dataset.k === tipoAtual);
-      for (const b of document.querySelectorAll("#mRaridades button")) b.classList.toggle("on", b.dataset.k === raridadeAtual);
     }
-    for (const [k, nome] of Object.entries(DESENHOS)) {
-      const b = document.createElement("button");
-      b.textContent = nome; b.dataset.k = k;
-      b.onclick = () => { tipoAtual = k; montarEspada(); atualizarEstado(); atualizarMenu(); guardarMenu(); };
-      $m("mEspadas").appendChild(b);
-    }
-    for (const [k, r] of Object.entries(RARIDADES)) {
-      const b = document.createElement("button");
-      b.textContent = r.nome; b.dataset.k = k;
-      b.style.borderColor = "#" + r.lamina.toString(16).padStart(6, "0");
-      b.onclick = () => { raridadeAtual = k; montarEspada(); atualizarEstado(); atualizarMenu(); guardarMenu(); };
-      $m("mRaridades").appendChild(b);
-    }
-    $m("mPersEsq").onclick = () => { mudarPersonagem(-1); atualizarMenu(); guardarMenu(); };
-    $m("mPersDir").onclick = () => { mudarPersonagem(1); atualizarMenu(); guardarMenu(); };
-    $m("mNome").oninput = () => { JOGADOR.nome = $m("mNome").value.trim().slice(0, 16); guardarMenu(); };
-    $m("mNome").onkeydown = (e) => { if (e.key === "Enter") $m("mJogar").click(); };
-    $m("mSens").oninput = () => { JOGADOR.sens = parseFloat($m("mSens").value); atualizarMenu(); guardarMenu(); };
-    $m("mVol").oninput = () => { JOGADOR.volume = parseFloat($m("mVol").value); atualizarMenu(); guardarMenu(); };
-
     function abrirMenu() {
       menuAberto = true;
-      menuEl.style.display = "flex";
-      $m("mJogar").textContent = jaJogou ? "CONTINUAR" : "JOGAR";
-      atualizarMenu();
+      menuEl.classList.toggle("pausa", jaJogou);
+      menuEl.style.display = "block";
+      $m("bJogar").textContent = jaJogou ? "CONTINUAR" : "JOGAR";
+      mostrarTela("telaPrincipal");
     }
-    $m("mJogar").onclick = () => {
+    $m("bJogar").onclick = () => {
+      if (!JOGADOR.nome) { JOGADOR.nome = "Jogador" + (1000 + Math.floor(Math.random() * 9000)); $m("mNome").value = JOGADOR.nome; guardarMenu(); }
       jaJogou = true;
       menuAberto = false;
       menuEl.style.display = "none";
       try { const p = renderer.domElement.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
     };
+    $m("bEquip").onclick = () => mostrarTela("telaEquip");
+    $m("bDef").onclick = () => { atualizarDef(); mostrarTela("telaDef"); };
+    $m("dVoltar").onclick = () => mostrarTela("telaPrincipal");
+    $m("mNome").oninput = () => { JOGADOR.nome = $m("mNome").value.trim().slice(0, 16); guardarMenu(); };
+    $m("mNome").onkeydown = (e) => { if (e.key === "Enter") $m("bJogar").click(); };
+    $m("mSens").oninput = () => { JOGADOR.sens = parseFloat($m("mSens").value); atualizarDef(); guardarMenu(); };
+    $m("mVol").oninput = () => { JOGADOR.volume = parseFloat($m("mVol").value); atualizarDef(); guardarMenu(); };
     // Esc (o browser larga o rato) volta a abrir o menu
     document.addEventListener("pointerlockchange", () => {
       if (document.pointerLockElement !== renderer.domElement && jaJogou && !menuAberto) abrirMenu();
     });
-    atualizarMenu();
+
+    // ----- escolha do lutador (com pré-visualização 3D) -----
+    let selPers = personagemAtual, selTipo = tipoAtual, selRar = raridadeAtual;
+    const prev = { renderer: null, scene: null, cam: null, grupo: null, rb: null, mix: null, sw: null, ativo: false, t0: 0, yaw: 0, arrasto: false, centroY: 0, altura: 1 };
+
+    function marcarEquip() {
+      for (const b of $m("eLista").children) b.classList.toggle("on", Number(b.dataset.k) === selPers);
+      for (const b of $m("eEspadas").children) b.classList.toggle("on", b.dataset.k === selTipo);
+      for (const b of $m("eRaridades").children) b.classList.toggle("on", b.dataset.k === selRar);
+      $m("eNome").textContent = PERSONAGENS[selPers].nome + " · " + DESENHOS[selTipo] + " (" + RARIDADES[selRar].nome + ")";
+    }
+    PERSONAGENS.forEach((p, i) => {
+      const b = document.createElement("button"); b.textContent = p.nome; b.dataset.k = i;
+      b.onclick = () => { selPers = i; marcarEquip(); prevPersonagem(); };
+      $m("eLista").appendChild(b);
+    });
+    for (const [k, nome] of Object.entries(DESENHOS)) {
+      const b = document.createElement("button"); b.textContent = nome; b.dataset.k = k;
+      b.onclick = () => { selTipo = k; marcarEquip(); prevEspada(); };
+      $m("eEspadas").appendChild(b);
+    }
+    for (const [k, r] of Object.entries(RARIDADES)) {
+      const b = document.createElement("button"); b.textContent = r.nome; b.dataset.k = k;
+      b.style.borderColor = "#" + r.lamina.toString(16).padStart(6, "0");
+      b.onclick = () => { selRar = k; marcarEquip(); prevEspada(); };
+      $m("eRaridades").appendChild(b);
+    }
+    $m("eVoltar").onclick = () => mostrarTela("telaPrincipal");
+    $m("eOk").onclick = () => {
+      const mudouPers = selPers !== personagemAtual;
+      personagemAtual = selPers; tipoAtual = selTipo; raridadeAtual = selRar;
+      if (mudouPers) montarJogador(); else montarEspada();   // montarJogador() já monta a espada no fim
+      atualizarEstado(); guardarMenu();
+      mostrarTela("telaPrincipal");
+    };
+
+    function prevIniciar() {
+      if (prev.renderer) return true;
+      try {
+        prev.renderer = new THREE.WebGLRenderer({ canvas: $m("ePrev"), antialias: true, alpha: true });
+        prev.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        prev.renderer.outputColorSpace = renderer.outputColorSpace;
+        prev.renderer.toneMapping = renderer.toneMapping;
+        prev.renderer.toneMappingExposure = renderer.toneMappingExposure;
+        prev.scene = new THREE.Scene();
+        prev.scene.add(new THREE.HemisphereLight(0xffffff, 0x556688, 1.1));
+        const luz = new THREE.DirectionalLight(0xffffff, 2.2); luz.position.set(3, 6, 5); prev.scene.add(luz);
+        const rim = new THREE.DirectionalLight(0x6fa8ff, 1.3); rim.position.set(-4, 3, -4); prev.scene.add(rim);
+        const chao = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.1, 0.06, 40), new THREE.MeshStandardMaterial({ color: 0x1d2745, roughness: 0.6, metalness: 0.2 }));
+        chao.position.y = -0.03; prev.scene.add(chao);
+        const anel = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.02, 8, 64), new THREE.MeshBasicMaterial({ color: 0xffd24a }));
+        anel.rotation.x = Math.PI / 2; anel.position.y = 0.01; prev.scene.add(anel);
+        prev.cam = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
+        const c = $m("ePrev");
+        c.addEventListener("pointerdown", (e) => { prev.arrasto = true; c.setPointerCapture && c.setPointerCapture(e.pointerId); });
+        c.addEventListener("pointermove", (e) => { if (prev.arrasto) prev.yaw += (e.movementX || 0) * 0.012; });
+        c.addEventListener("pointerup", () => { prev.arrasto = false; });
+        return true;
+      } catch (e) {
+        console.error("Pré-visualização indisponível:", e);
+        prev.renderer = null;
+        $m("ePrevErro").style.display = "flex";
+        return false;
+      }
+    }
+    function prevPersonagem() {
+      if (!prev.renderer) return;
+      try { prevPersonagem_(); $m("ePrevErro").style.display = "none"; } catch (e) { console.error("Pré-visualização falhou:", e); $m("ePrevErro").style.display = "flex"; }
+    }
+    function prevPersonagem_() {
+      if (prev.grupo) prev.scene.remove(prev.grupo);
+      const cfg = ROBLOX_PRESETS[PERSONAGENS[selPers].roblox] || PERSONAGENS[selPers].roblox;
+      const rb = construirRoblox(cfg);
+      const g = new THREE.Group(); g.scale.setScalar(ROBLOX_ESCALA); g.add(rb.raiz);
+      const mix = mixerRoblox(rb);
+      const acao = rb.acao(ANIM_PARADO); if (acao) acao.play();
+      mix.update(0.016); g.updateMatrixWorld(true);
+      const caixa = new THREE.Box3().setFromObject(g), tam = caixa.getSize(new THREE.Vector3());
+      prev.altura = tam.y || 1.75; prev.centroY = caixa.min.y + prev.altura / 2;
+      prev.scene.add(g);
+      prev.grupo = g; prev.rb = rb; prev.mix = mix; prev.sw = null;
+      prevEspada();
+    }
+    function prevEspada() {
+      if (!prev.rb) return;
+      try { prevEspada_(); } catch (e) { console.error("Pré-visualização da espada falhou:", e); }
+    }
+    function prevEspada_() {
+      if (prev.sw) prev.rb.slot.remove(prev.sw);
+      const interior = criarEspada(selRar, selTipo);
+      interior.position.y = deslocaEspada;
+      const sw = new THREE.Group(); sw.add(interior);
+      sw.scale.setScalar(ESPADA_ESCALA);
+      sw.quaternion.copy(ROBLOX_BASE_ESPADA);
+      prev.rb.slot.add(sw); prev.sw = sw;
+    }
+    function prevLoop(agora) {
+      if (!prev.ativo) return;
+      requestAnimationFrame(prevLoop);
+      const dt = Math.min((agora - (prev.t0 || agora)) / 1000, 0.05); prev.t0 = agora;
+      const c = $m("ePrev"), w = c.clientWidth, h = c.clientHeight;
+      if (!w || !h) return;
+      if (c.width !== Math.round(w * prev.renderer.getPixelRatio()) || c.height !== Math.round(h * prev.renderer.getPixelRatio())) prev.renderer.setSize(w, h, false);
+      prev.cam.aspect = w / h; prev.cam.updateProjectionMatrix();
+      const dist = (prev.altura * 0.62) / Math.tan((prev.cam.fov * Math.PI / 180) / 2);
+      prev.cam.position.set(0, prev.centroY + prev.altura * 0.05, Math.max(dist, 1.5) * (w / h < 0.8 ? 1.4 : 1));
+      prev.cam.lookAt(0, prev.centroY, 0);
+      if (!prev.arrasto) prev.yaw += dt * 0.5;
+      if (prev.grupo) prev.grupo.rotation.y = prev.yaw;
+      if (prev.mix) prev.mix.update(dt);
+      prev.renderer.render(prev.scene, prev.cam);
+    }
+    function abrirEquip() {
+      selPers = personagemAtual; selTipo = tipoAtual; selRar = raridadeAtual;
+      marcarEquip();
+      if (!prevIniciar()) return;
+      $m("ePrevErro").style.display = "none";
+      prevPersonagem();
+      if (!prev.ativo) { prev.ativo = true; prev.t0 = 0; requestAnimationFrame(prevLoop); }
+    }
+    function pararPrev() { prev.ativo = false; }
+    atualizarResumo();
+    atualizarDef();
     montarJogador();
 
     // Toca uma animação com transição suave
