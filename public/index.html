@@ -784,7 +784,25 @@
     }
 
     function criarEspada(raridade = "comum", tipo = "katana") {
-      const cor = RARIDADES[raridade];
+            // cada espada tem as suas cores (já não há raridades)
+      const ESTILOS = {
+        katana:    { lamina: 0xaab6c9, cabo: 0x1f3fb5, detalhe: 0xd9962b, brilho: 0,    aura: 0 },
+        espada:    { lamina: 0xb8c0cc, cabo: 0x5a2d0c, detalhe: 0xc9a227, brilho: 0,    aura: 0 },
+        sabre:     { lamina: 0xcfd6e0, cabo: 0x7a1020, detalhe: 0xd9962b, brilho: 0,    aura: 0 },
+        rapieira:  { lamina: 0xe8edf5, cabo: 0x222831, detalhe: 0xc0c8d6, brilho: 0,    aura: 0 },
+        claymore:  { lamina: 0x8f99a8, cabo: 0x3b2a1a, detalhe: 0x8a6a2a, brilho: 0,    aura: 0 },
+        gladio:    { lamina: 0xb9a27a, cabo: 0x6b3a1e, detalhe: 0xcaa24a, brilho: 0,    aura: 0 },
+        cimitarra: { lamina: 0xd9dde5, cabo: 0x0f6e5c, detalhe: 0xffd24a, brilho: 0,    aura: 0 },
+        adaga:     { lamina: 0x9aa7b8, cabo: 0x1a1a1f, detalhe: 0xb04030, brilho: 0,    aura: 0 },
+        gelo:      { lamina: 0x7fd8ff, cabo: 0x1c4a8a, detalhe: 0xe8f6ff, brilho: 0.45, aura: 0.22 },
+        fogo:      { lamina: 0xff7a2a, cabo: 0x4a1208, detalhe: 0xffd24a, brilho: 0.6,  aura: 0.3 },
+        sombra:    { lamina: 0x7a4bd6, cabo: 0x15101f, detalhe: 0xb58cff, brilho: 0.5,  aura: 0.25 },
+        veneno:    { lamina: 0x6dff5a, cabo: 0x143d12, detalhe: 0xb6ff8a, brilho: 0.5,  aura: 0.25 },
+        sangue:    { lamina: 0xe0243a, cabo: 0x1a0508, detalhe: 0xff9aa6, brilho: 0.5,  aura: 0.25 },
+        trovao:    { lamina: 0xfff04a, cabo: 0x2a2a35, detalhe: 0xffffff, brilho: 0.6,  aura: 0.3 },
+      };
+      const cor = ESTILOS[tipo] || RARIDADES.comum;
+      tipo = ({ sombra: "katana", gelo: "espada", fogo: "claymore", veneno: "sabre", sangue: "rapieira", trovao: "gladio" })[tipo] || tipo;   // estas usam o desenho de outra espada
       const espada = new THREE.Group();
 
       const matLamina = new THREE.MeshStandardMaterial({
@@ -2818,6 +2836,119 @@
       }
     }
     loop();
+    
+    // =====================================================================
+    //  NOVIDADES: espadas sem raridade · escudo de nascimento · voltar ao lobby
+    // =====================================================================
+
+    // ----- 1) espadas: mais desenhos, sem raridades -----
+    Object.assign(DESENHOS, {
+      gelo: "Espada de Gelo", fogo: "Lâmina de Fogo", sombra: "Katana Sombria",
+      veneno: "Sabre Venenoso", sangue: "Rapieira de Sangue", trovao: "Gládio do Trovão",
+    });
+    $m("eEspadas").innerHTML = "";
+    for (const [k, nome] of Object.entries(DESENHOS)) {
+      const b = document.createElement("button"); b.textContent = nome; b.dataset.k = k;
+      b.onclick = () => { selTipo = k; marcarEquip(); prevEspada(); };
+      $m("eEspadas").appendChild(b);
+    }
+    $m("eRaridades").style.display = "none";
+    { const h = $m("eRaridades").previousElementSibling; if (h && h.tagName === "H2") h.style.display = "none"; }
+    { const info = document.getElementById("info"); info.innerHTML = info.innerHTML.replace(" · 1-4 raridade", ""); }
+    addEventListener("keydown", (e) => { if (/^Digit[1-4]$/.test(e.code)) e.stopPropagation(); }, true);   // as teclas 1-4 já não mudam nada
+
+    atualizarResumo = function () {
+      $m("mResumo").textContent = PERSONAGENS[personagemAtual].nome + "  ·  " + DESENHOS[tipoAtual];
+    };
+    marcarEquip = function () {
+      for (const b of $m("eLista").children) b.classList.toggle("on", Number(b.dataset.k) === selPers);
+      for (const b of $m("eEspadas").children) b.classList.toggle("on", b.dataset.k === selTipo);
+      $m("eNome").textContent = PERSONAGENS[selPers].nome + " · " + DESENHOS[selTipo];
+    };
+    atualizarEstado = function () {
+      const e = new THREE.Euler().setFromQuaternion(espadaQuat);
+      estadoEl.innerHTML =
+        (mensagem ? "<b>" + mensagem + "</b><br>" : "") +
+        "Personagem: <b>" + PERSONAGENS[personagemAtual].nome + "</b> (" + (personagemAtual + 1) + "/" + PERSONAGENS.length + ")<br>" +
+        "Espada: <b>" + DESENHOS[tipoAtual] + "</b><br>" +
+        "Postura: <b>" + posturasAtivas()[posturaAtual].nome + "</b><br>" +
+        "Deslocamento: " + deslocaEspada.toFixed(2) + "<br>" +
+        "Rotação: " + e.x.toFixed(2) + " · " + e.y.toFixed(2) + " · " + e.z.toFixed(2);
+    };
+    try {   // se da última vez escolheste uma das espadas novas, volta a pô-la
+      const guardado = JSON.parse(localStorage.getItem("chaosclash_menu") || "null");
+      if (guardado && DESENHOS[guardado.tipo]) tipoAtual = guardado.tipo;
+    } catch (e) {}
+    atualizarResumo();
+    if (boneco) montarEspada();   // volta a montar a espada já com as cores novas
+
+    // ----- 2) escudo de nascimento: protege-te até começares a mexer -----
+    const escudoGrupo = new THREE.Group();
+    escudoGrupo.position.y = 0.95;
+    const escudoCasca = new THREE.Mesh(new THREE.SphereGeometry(1.3, 32, 20),
+      new THREE.MeshBasicMaterial({ color: 0x5ec8ff, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
+    const escudoRede = new THREE.Mesh(new THREE.IcosahedronGeometry(1.34, 2),
+      new THREE.MeshBasicMaterial({ color: 0xbfeaff, wireframe: true, transparent: true, opacity: 0.45, depthWrite: false }));
+    escudoGrupo.add(escudoCasca, escudoRede);
+    player.add(escudoGrupo);
+    let escudoAtivo = false, escudoPop = 0, escudoT = 0;
+    function ativarEscudo() {
+      escudoAtivo = true; escudoPop = 0;
+      player.userData.invulneravel = true;   // para o PvP: enquanto o escudo está ativo, não levas dano
+      escudoGrupo.visible = true; escudoGrupo.scale.setScalar(1);
+    }
+    function desativarEscudo() {
+      if (!escudoAtivo) return;
+      escudoAtivo = false; escudoPop = 0.35;   // rebenta com uma pequena animação
+      player.userData.invulneravel = false;
+    }
+    let escudoUltimo = performance.now();
+    function animarEscudo(agora) {
+      requestAnimationFrame(animarEscudo);
+      const dt = Math.min((agora - escudoUltimo) / 1000, 0.05); escudoUltimo = agora;
+      if (escudoAtivo && !menuAberto && (keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.Space)) desativarEscudo();
+      if (!escudoGrupo.visible) return;
+      escudoT += dt;
+      escudoRede.rotation.y += dt * 0.6;
+      if (escudoAtivo) {
+        escudoCasca.material.opacity = 0.2 + 0.08 * Math.sin(escudoT * 3);
+        escudoRede.material.opacity = 0.45;
+      } else {
+        escudoPop -= dt;
+        const k = Math.min(1, Math.max(0, 1 - escudoPop / 0.35));
+        escudoGrupo.scale.setScalar(1 + 0.5 * k);
+        escudoCasca.material.opacity = 0.22 * (1 - k);
+        escudoRede.material.opacity = 0.45 * (1 - k);
+        if (escudoPop <= 0) escudoGrupo.visible = false;
+      }
+    }
+    requestAnimationFrame(animarEscudo);
+    // volta ao ponto de nascimento, parado, com o escudo ligado
+    function reaparecer() {
+      const p = PONTOS_NASCIMENTO[0];
+      player.position.set(p.x, TERRENO(p.x, p.z) + 0.05, p.z);
+      velX = 0; velZ = 0; vy = 0; onGround = false;
+      atacando = false;
+      ativarEscudo();
+    }
+    ativarEscudo();
+
+    // ----- 3) botão "VOLTAR AO LOBBY" no menu de pausa (Esc) -----
+    const bLobby = document.createElement("button");
+    bLobby.id = "bLobby"; bLobby.textContent = "VOLTAR AO LOBBY"; bLobby.style.display = "none";
+    $m("bDef").insertAdjacentElement("afterend", bLobby);
+    const abrirMenuOriginal = abrirMenu;
+    abrirMenu = function () { abrirMenuOriginal(); bLobby.style.display = jaJogou ? "block" : "none"; };
+    const jogarOriginal = $m("bJogar").onclick;
+    $m("bJogar").onclick = (ev) => { if (!jaJogou) reaparecer(); jogarOriginal(ev); };   // vindo do lobby: nasces de novo, com escudo
+    bLobby.onclick = () => {
+      jaJogou = false;
+      menuEl.classList.remove("pausa");
+      $m("bJogar").textContent = "JOGAR";
+      bLobby.style.display = "none";
+      reaparecer();
+      atualizarResumo();
+    };
   </script>
 </body>
 </html>
