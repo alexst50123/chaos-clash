@@ -11,6 +11,57 @@
     #info { top: 10px; left: 10px; }
     #estado { top: 10px; right: 10px; text-align: right; max-width: 420px; }
     #local { bottom: 10px; left: 10px; }
+        /* ---------- ECRÃ DE CARREGAMENTO ---------- */
+    #carregar { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+                background: radial-gradient(ellipse at 50% 40%, #1d2a52 0%, #0a0f22 70%); color: #fff; transition: opacity .6s; }
+    #carregar.some { opacity: 0; pointer-events: none; }
+    .cLogo { font-size: 54px; letter-spacing: 8px; font-weight: 800; color: #ffd24a; text-shadow: 0 0 24px rgba(255,170,40,.6); text-align: center; }
+    .cBarra { width: min(420px, 80vw); height: 10px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
+    #cProg { height: 100%; width: 0; background: linear-gradient(90deg, #ffb23a, #ffe27a); transition: width .25s; }
+    #cTexto { font-size: 14px; color: #b9c6e6; }
+    #cDica { font-size: 13px; color: #8d9bc0; min-height: 18px; text-align: center; padding: 0 20px; }
+    /* ---------- MENU ---------- */
+    #menu { position: fixed; inset: 0; z-index: 10; color: #fff; overflow: hidden; background: #0a0f22; font-family: sans-serif; }
+    #menu.pausa { background: rgba(6,9,18,.74); }
+    #menu.pausa #mFundo, #menu.pausa .mVeu { display: none; }
+    #mFundo { position: absolute; inset: 0; background-size: cover; background-position: center; }
+    #mFundo svg { width: 100%; height: 100%; display: block; }
+    .mVeu { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(5,8,18,.78) 0%, rgba(5,8,18,.25) 55%, rgba(5,8,18,0) 100%); }
+    .tela { position: absolute; inset: 0; display: none; box-sizing: border-box; }
+    .tela.ativa { display: flex; }
+    #menu button { cursor: pointer; color: #fff; font-family: inherit; border-radius: 10px; border: 2px solid #44527a; background: rgba(27,37,64,.92); padding: 10px 14px; font-size: 15px; }
+    #menu button:hover { background: #2b3b69; }
+    #menu button.on { background: #35508f; border-color: #ffd24a; }
+    #menu button.bGrande { font-size: 22px; font-weight: bold; letter-spacing: 3px; padding: 14px; background: #2e9d4f; border-color: #54d17a; }
+    #menu button.bGrande:hover { background: #38b95e; }
+    #menu h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: 2px; color: #9fb0d0; font-weight: 600; }
+    #menu input[type=text] { width: 100%; box-sizing: border-box; padding: 11px 12px; border-radius: 10px; border: 2px solid #44527a; background: rgba(8,12,26,.85); color: #fff; font-size: 16px; }
+    #menu input[type=range] { width: 100%; }
+    /* ecrã principal */
+    #telaPrincipal { flex-direction: column; justify-content: center; padding: 0 7vw; }
+    .logo { font-size: clamp(40px, 7vw, 84px); font-weight: 800; letter-spacing: 6px; color: #ffd24a; text-shadow: 0 0 30px rgba(255,160,40,.55), 0 4px 0 #6b3a10; line-height: 1; }
+    .subLogo { margin: 8px 0 28px; letter-spacing: 6px; font-size: 14px; color: #cdd7f2; text-transform: uppercase; }
+    .botoes { display: flex; flex-direction: column; gap: 12px; width: min(340px, 80vw); }
+    .resumo { margin-top: 22px; font-size: 13px; color: #aab8da; }
+    /* ecrã do equipamento */
+    #telaEquip { flex-direction: column; background: linear-gradient(180deg, rgba(5,8,18,.88), rgba(5,8,18,.7)); }
+    .eTopo { text-align: center; padding: 18px 0 4px; font-size: 22px; letter-spacing: 6px; color: #ffd24a; font-weight: 800; }
+    .eCorpo { flex: 1; display: grid; grid-template-columns: minmax(200px, 270px) 1fr minmax(220px, 310px); gap: 18px; padding: 8px 4vw; min-height: 0; }
+    .eCol { overflow-y: auto; padding-right: 4px; }
+    .cartoes { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+    .cartoes button { text-align: left; }
+    .grelha { display: flex; flex-wrap: wrap; gap: 8px; }
+    .eMeio { position: relative; min-width: 0; }
+    #ePrev { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+    #eNome { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 17px; font-weight: bold; text-shadow: 0 2px 6px #000; pointer-events: none; }
+    #ePrevErro { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: #9fb0d0; }
+    .eRodape { display: flex; justify-content: center; gap: 16px; padding: 12px 0 20px; }
+    .eRodape button { min-width: 170px; }
+    /* ecrã das definições */
+    #telaDef { flex-direction: column; justify-content: center; align-items: center; background: linear-gradient(180deg, rgba(5,8,18,.88), rgba(5,8,18,.75)); }
+    .caixaDef { width: min(420px, 86vw); display: flex; flex-direction: column; gap: 16px; }
+    .caixaDef label { display: block; margin-bottom: 6px; font-size: 13px; letter-spacing: 1px; color: #9fb0d0; text-transform: uppercase; }
+    @media (max-width: 800px) { .eCorpo { grid-template-columns: 1fr; overflow-y: auto; } .eMeio { height: 300px; } }
         
   </style>
 </head>
@@ -22,6 +73,51 @@
     T Y descer/subir a espada na mão</div>
   <div id="estado" class="painel">A carregar...</div>
   <div id="local" class="painel">Local: ...</div>
+    <div id="carregar">
+    <div class="cLogo">CHAOS CLASH</div>
+    <div class="cBarra"><div id="cProg"></div></div>
+    <div id="cTexto">A carregar o mundo...</div>
+    <div id="cDica"></div>
+  </div>
+
+  <div id="menu">
+    <div id="mFundo"></div>
+    <div class="mVeu"></div>
+
+    <section id="telaPrincipal" class="tela ativa">
+      <div class="logo">CHAOS CLASH</div>
+      <div class="subLogo">Combate de espadas</div>
+      <div class="botoes">
+        <input id="mNome" type="text" maxlength="16" placeholder="O teu nome" autocomplete="off">
+        <button id="bJogar" class="bGrande">JOGAR</button>
+        <button id="bEquip">PERSONAGEM E ESPADA</button>
+        <button id="bDef">DEFINIÇÕES</button>
+      </div>
+      <div class="resumo" id="mResumo"></div>
+    </section>
+
+    <section id="telaEquip" class="tela">
+      <div class="eTopo">ESCOLHE O TEU LUTADOR</div>
+      <div class="eCorpo">
+        <div class="eCol"><h2>PERSONAGEM</h2><div id="eLista" class="cartoes"></div></div>
+        <div class="eMeio"><canvas id="ePrev"></canvas><div id="ePrevErro">Pré-visualização indisponível</div><div id="eNome"></div></div>
+        <div class="eCol">
+          <h2>ESPADA</h2><div id="eEspadas" class="cartoes"></div>
+          <h2>RARIDADE</h2><div id="eRaridades" class="grelha"></div>
+        </div>
+      </div>
+      <div class="eRodape"><button id="eVoltar">VOLTAR</button><button id="eOk" class="bGrande">CONFIRMAR</button></div>
+    </section>
+
+    <section id="telaDef" class="tela">
+      <div class="caixaDef">
+        <div class="eTopo" style="padding:0 0 8px">DEFINIÇÕES</div>
+        <div><label>Sensibilidade do rato: <b id="mSensVal"></b></label><input id="mSens" type="range" min="0.3" max="2.5" step="0.1"></div>
+        <div><label>Volume: <b id="mVolVal"></b></label><input id="mVol" type="range" min="0" max="100" step="5"></div>
+        <button id="dVoltar" class="bGrande" style="font-size:18px">VOLTAR</button>
+      </div>
+    </section>
+  </div>
     
 
   <script type="importmap">
@@ -2407,7 +2503,7 @@
     const timerCarregar = setInterval(() => {
       if (carregarFechado) return clearInterval(timerCarregar);
       const decorrido = performance.now() - tInicio;
-      const mundo = !!window.__mundoPronto, boneco_ = !!(boneco && boneco.rb);
+      const mundo = !!arena, boneco_ = !!(boneco && boneco.rb);
       if (mundo && boneco_ && decorrido > 1500) { clearInterval(timerCarregar); return fecharCarregamento(); }
       if (decorrido > 60000) { clearInterval(timerCarregar); return fecharCarregamento(); }   // segurança: nunca fica preso
       progresso += (0.92 - progresso) * 0.02;
