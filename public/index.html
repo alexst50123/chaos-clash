@@ -3806,6 +3806,17 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       espada.quaternion.copy(rb.slot.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(alvo));
     };
     }
+        // controlos, por cima dos FPS
+    {
+    const controlos = document.createElement("div");
+    controlos.style.cssText = "position:fixed;right:8px;bottom:28px;text-align:right;color:white;font:11px/1.5 monospace;opacity:.85;text-shadow:0 0 3px black;pointer-events:none;z-index:50";
+    controlos.innerHTML = [
+      "WASD: andar", "Espaço: saltar", "Q: dash", "Clique: atacar", "F: bloquear",
+      "Shift: rato livre", "Botão direito: rodar câmara (rato livre)", "Roda: zoom", "Esc: menu",
+    ].join("<br>");
+    document.body.appendChild(controlos);
+    setInterval(() => { controlos.style.display = jaJogou && !menuAberto ? "block" : "none"; }, 200);
+    }
   </script>
 </body>
 </html>
