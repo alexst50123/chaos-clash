@@ -3408,6 +3408,67 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
     })();
     mostrarVida();
     }
+        // =====================================================================
+    //  ARMAS DIFERENTES + BLOQUEIO
+    // =====================================================================
+    {
+    const ESPERA = { adaga: 0.4, rapieira: 0.5, sangue: 0.5, gladio: 0.55, trovao: 0.55, katana: 0.65, sombra: 0.65,
+      sabre: 0.65, veneno: 0.65, cimitarra: 0.7, espada: 0.8, gelo: 0.8, claymore: 1.15, fogo: 1.15 };
+    let aBloquear = false, proximoGolpe = 0;
+
+    // a animação dura consoante o peso da arma
+    const ataqueAntes = ataqueAtual;
+    ataqueAtual = function () {
+      const a = ataqueAntes();
+      const def = ROBLOX_ATAQUES[tipoAtaqueRB(a.nome)];
+      return { nome: a.nome, vel: def.dur / (0.9 * (ESPERA[tipoAtual] || 0.65) * 0.8) };
+    };
+
+    function bloquear(on) {
+      if (aBloquear === on) return;
+      aBloquear = on;
+      if (boneco && boneco.rb) boneco.rb.bloqueia = on;
+      if (redeWs.readyState === 1) redeWs.send(JSON.stringify({ t: "bloq", on }));
+    }
+
+    addEventListener("mousedown", (e) => {
+      if (document.pointerLockElement !== renderer.domElement) return;
+      if (e.button === 2 && !atacando) bloquear(true);
+      if (e.button === 0) {
+        if (aBloquear || performance.now() < proximoGolpe) e.stopPropagation();   // ainda não podes atacar
+        else proximoGolpe = performance.now() + (ESPERA[tipoAtual] || 0.65) * 1000;
+      }
+    }, true);
+    addEventListener("mouseup", (e) => { if (e.button === 2) bloquear(false); });
+    addEventListener("contextmenu", (e) => e.preventDefault());
+
+    // a bloquear andas devagar e ficas virado para a câmara
+    (function manter() {
+      requestAnimationFrame(manter);
+      if (!aBloquear) return;
+      if (menuAberto) return bloquear(false);
+      player.rotation.y = yaw;
+      velX *= 0.85; velZ *= 0.85;
+    })();
+
+    // pose de bloqueio
+    const animarAntes = animarRoblox;
+    animarRoblox = function (rb, dt, ouvintes) {
+      animarAntes(rb, dt, ouvintes);
+      if (!rb.bloqueia) return;
+      rb.j.ombroD.rotation.set(-1.3, 0, -0.5); rb.j.cotoD.rotation.set(-1.2, 0, 0);
+      rb.j.ombroE.rotation.set(-1.2, 0, 0.5); rb.j.cotoE.rotation.set(-1.1, 0, 0);
+    };
+
+    function receberBloqueio(ev) {
+      let d; try { d = JSON.parse(ev.data); } catch { return; }
+      const o = d.t === "bloq" && redeOutros.get(d.id);
+      if (o) o.rb.bloqueia = d.on;
+    }
+    redeWs.addEventListener("message", receberBloqueio);
+    const ligarAntes = redeLigar;
+    redeLigar = function () { ligarAntes(); redeWs.addEventListener("message", receberBloqueio); };
+    }
   </script>
 </body>
 </html>

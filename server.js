@@ -9,8 +9,14 @@ const server = http.createServer(app);
 const wss = new WebSocketServer({ server, maxPayload: 1024 });
 let proximoId = 1;
 
-const DANO = 20, ALCANCE = 4, ESPERA = 450;
-
+const ALCANCE = 4;
+// arma: [dano, segundos entre golpes]
+const ARMAS = {
+  adaga: [6, 0.4], rapieira: [8, 0.5], sangue: [8, 0.5], gladio: [9, 0.55], trovao: [9, 0.55],
+  katana: [10, 0.65], sombra: [10, 0.65], sabre: [10, 0.65], veneno: [10, 0.65],
+  cimitarra: [11, 0.7], espada: [13, 0.8], gelo: [13, 0.8], claymore: [18, 1.15], fogo: [18, 1.15],
+};
+for (const n of ["gelo", "fogo", "sombra", "veneno", "sangue", "trovao"]) ARMAS[n][0] = 11;
 function enviar(dados, menos) {
   const texto = JSON.stringify(dados);
   wss.clients.forEach((c) => c !== menos && c.readyState === 1 && c.send(texto));
@@ -19,6 +25,7 @@ function enviar(dados, menos) {
 wss.on("connection", (ws) => {
   const id = proximoId++;
   ws.id = id; ws.vida = 100; ws.estado = null; ws.ultimo = 0;
+  ws.bloqueia = false;
   ws.send(JSON.stringify({ t: "ola", id }));
 
   ws.on("message", (msg) => {
@@ -28,6 +35,7 @@ wss.on("connection", (ws) => {
     if (d.t === "e") { ws.estado = d; enviar({ ...d, id }, ws); }
     else if (d.t === "sai") { ws.estado = null; ws.vida = 100; enviar({ t: "sai", id }, ws); }
     else if (d.t === "golpe") golpe(ws, d.alvo);
+    else if (d.t === "bloq") { ws.bloqueia = !!d.on; enviar({ t: "bloq", id, on: ws.bloqueia }, ws); }
   });
   ws.on("close", () => enviar({ t: "sai", id }, ws));
   ws.on("error", () => {});
@@ -37,10 +45,16 @@ function golpe(quem, idAlvo) {
   const alvo = [...wss.clients].find((c) => c.id === idAlvo);
   const a = quem.estado, b = alvo && alvo.estado;
   if (!a || !b || alvo === quem || a.inv || b.inv) return;
-  if (Date.now() - quem.ultimo < ESPERA) return;
+  if (quem.bloqueia) return;
+  const [danoArma, espera] = ARMAS[a.s] || ARMAS.katana;
+  if (Date.now() - quem.ultimo < espera * 1000 - 150) return;
   if (Math.hypot(a.x - b.x, a.z - b.z) > ALCANCE || Math.abs(a.y - b.y) > 2.5) return;
   quem.ultimo = Date.now();
-  alvo.vida -= DANO;
+  let dano = danoArma;
+  const dx = a.x - b.x, dz = a.z - b.z;
+  const deFrente = (-Math.sin(b.r) * dx - Math.cos(b.r) * dz) / (Math.hypot(dx, dz) || 1) > 0.2;
+  if (alvo.bloqueia && deFrente) dano = Math.round(dano * (danoArma >= 18 ? 0.5 : 0.2));
+  alvo.vida -= dano;
   if (alvo.vida <= 0) {
     alvo.vida = 100;
     alvo.estado = null;
