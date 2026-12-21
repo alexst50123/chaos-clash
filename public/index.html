@@ -3672,6 +3672,44 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       if (e.code === "KeyF" && !e.repeat && livreEmJogo()) comoSePreso(2);
     });
     }
+        // DASH na tecla Q
+    {
+    const FORCA = 34;        // mais alto = vai mais longe
+    const DURACAO = 180;     // milissegundos
+    const COOLDOWN = 2000;   // milissegundos
+    let fim = 0, pronto = 0, dirX = 0, dirZ = 0, aFazer = false;
+
+    const barra = document.createElement("div");
+    barra.style.cssText = "position:fixed;left:50%;bottom:80px;transform:translateX(-50%);color:white;font:bold 14px sans-serif;text-shadow:0 0 4px black;z-index:5";
+    document.body.appendChild(barra);
+
+    addEventListener("keydown", (e) => {
+      if (e.code !== "KeyQ" || e.repeat || menuAberto || !jaJogou || performance.now() < pronto) return;
+      if (boneco && boneco.rb && boneco.rb.bloqueia) return;
+      const frente = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+      const lado = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+      if (!frente && !lado && player.userData.invulneravel) return;   // parado com escudo não há dash
+      let x = -Math.sin(yaw) * frente + Math.cos(yaw) * lado;
+      let z = -Math.cos(yaw) * frente - Math.sin(yaw) * lado;
+      if (!frente && !lado) { x = -Math.sin(player.rotation.y); z = -Math.cos(player.rotation.y); }
+      const n = Math.hypot(x, z) || 1;
+      dirX = x / n; dirZ = z / n;
+      fim = performance.now() + DURACAO;
+      pronto = performance.now() + COOLDOWN;
+      aFazer = true;
+    });
+
+    (function mexer() {
+      requestAnimationFrame(mexer);
+      const agora = performance.now();
+      if (aFazer) {
+        if (agora < fim) { velX = dirX * FORCA; velZ = dirZ * FORCA; }
+        else { velX *= 0.25; velZ *= 0.25; aFazer = false; }
+      }
+      barra.style.display = jaJogou && !menuAberto ? "block" : "none";
+      barra.textContent = agora < pronto ? "Dash " + ((pronto - agora) / 1000).toFixed(1) + " s" : "Dash pronto (Q)";
+    })();
+    }
   </script>
 </body>
 </html>
