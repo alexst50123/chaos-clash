@@ -3293,10 +3293,36 @@
       requestAnimationFrame(contar);
       fpsN++;
       if (agora - fpsT >= 1000) {
-        fpsEl.textContent = Math.round(fpsN * 1000 / (agora - fpsT)) + " FPS" + (modoLeve ? " · leve (P)" : "");
+        fpsEl.textContent = Math.round(fpsN * 1000 / (agora - fpsT)) + " FPS" + (modoLeve ? "" : "");
         fpsN = 0; fpsT = agora;
       }
     })(performance.now());
+        // GRÁFICOS nas Definições (Baixa / Alta)
+    try { modoLeve = localStorage.getItem("graficos") !== "alta"; } catch {}
+    addEventListener("keydown", (e) => { if (e.code === "KeyP") e.stopPropagation(); }, true);   // o P deixa de fazer efeito
+
+    aplicarModoLeve = function () {
+      renderer.setPixelRatio(modoLeve ? 0.6 : Math.min(devicePixelRatio, 2));
+      renderer.setSize(innerWidth, innerHeight);
+      sun.castShadow = !modoLeve;
+      scene.traverse((o) => { if (o.isPointLight) o.visible = !modoLeve; });
+      camera.far = modoLeve ? 110 : 500;
+      camera.updateProjectionMatrix();
+      scene.fog.near = modoLeve ? 50 : 90;
+      scene.fog.far = modoLeve ? 110 : 230;
+    };
+
+    const linhaGraf = document.createElement("div");
+    linhaGraf.innerHTML = '<label>Gráficos: </label><select id="mGraf"><option value="baixa">Baixa (mais rápido)</option><option value="alta">Alta (mais bonito)</option></select>';
+    $m("dVoltar").before(linhaGraf);
+    $m("mGraf").value = modoLeve ? "baixa" : "alta";
+    $m("mGraf").onchange = (e) => {
+      modoLeve = e.target.value === "baixa";
+      try { localStorage.setItem("graficos", e.target.value); } catch {}
+      aplicarModoLeve();
+    };
+    $m("bJogar").addEventListener("click", aplicarModoLeve);
+    aplicarModoLeve();
   </script>
 </body>
 </html>
