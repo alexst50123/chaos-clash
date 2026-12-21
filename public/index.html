@@ -2849,7 +2849,7 @@
         }
 
         if (!onGround) { alvoVX *= 0.85; alvoVZ *= 0.85; }
-        
+
         // aceleração suave
         const acel = 1 - Math.exp(-12 * dt);
         velX += (alvoVX - velX) * acel;
@@ -2907,7 +2907,8 @@
         }
 
         // saltar, descer degraus e gravidade
-        if (keys.Space && onGround) {
+        if (keys.Space && onGround && performance.now() > (player.userData.salto || 0)) {
+        player.userData.salto = performance.now() + 1200;
           vy = JUMP;
           onGround = false;
         } else if (onGround && vy <= 0 && player.position.y > suporte && player.position.y - suporte <= STEP) {
