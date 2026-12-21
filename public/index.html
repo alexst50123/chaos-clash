@@ -3586,6 +3586,51 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       desenharAntes(cena, cam);
     };
     }
+        // ZOOM com a roda do rato
+    {
+    let zoom = 1;   // 1 = distância normal
+    addEventListener("wheel", (e) => {
+      if (menuAberto) return;
+      zoom = Math.max(0.35, Math.min(2, zoom + Math.sign(e.deltaY) * 0.1));
+    });
+
+    const desenharAntes = renderer.render;
+    renderer.render = function (cena, cam) {
+      if (cam === camera) {
+        const x = player.position.x, y = player.position.y + 1.6, z = player.position.z;
+        cam.position.set(x + (cam.position.x - x) * zoom, y + (cam.position.y - y) * zoom, z + (cam.position.z - z) * zoom);
+      }
+      desenharAntes(cena, cam);
+    };
+    }
+        // SHIFT liga e desliga o shift lock
+    {
+    let livre = false;
+    addEventListener("keydown", (e) => {
+      if ((e.code === "ShiftLeft" || e.code === "ShiftRight") && !e.repeat && !menuAberto && jaJogou) {
+        livre = !livre;
+        if (livre) document.exitPointerLock();
+        else renderer.domElement.requestPointerLock();
+      }
+      if (e.code === "Escape" && !e.repeat && livre && !menuAberto) { livre = false; abrirMenu(); }
+    });
+
+    // com o rato livre, não abrir o menu nem voltar a prender o rato ao clicar
+    addEventListener("pointerlockchange", (e) => {
+      if (document.pointerLockElement === renderer.domElement) livre = false;
+      else if (livre) e.stopPropagation();
+    }, true);
+    addEventListener("click", (e) => { if (livre && e.target === renderer.domElement) e.stopPropagation(); }, true);
+
+    // sem shift lock: câmara ao centro, sem mira, o boneco vira para onde anda
+    const desenharAntes = renderer.render;
+    renderer.render = function (cena, cam) {
+      const menu = menuAberto;
+      if (livre) menuAberto = true;
+      desenharAntes(cena, cam);
+      menuAberto = menu;
+    };
+    }
   </script>
 </body>
 </html>
