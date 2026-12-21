@@ -3645,6 +3645,33 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       pitch = Math.max(0.05, Math.min(1.2, pitch + e.movementY * 0.005 * JOGADOR.sens));
     });
     }
+        // cursor parado enquanto arrastas a câmara
+    addEventListener("mousedown", (e) => {
+      if (e.button !== 2 || !e.isTrusted || menuAberto || !jaJogou || document.pointerLockElement) return;
+      const p = document.body.requestPointerLock();
+      if (p && p.catch) p.catch(() => {});
+    });
+    addEventListener("mouseup", (e) => {
+      if (e.button === 2 && document.pointerLockElement === document.body) document.exitPointerLock();
+    });
+        // atacar e bloquear também com o rato livre
+    {
+    // faz o jogo pensar, só por um instante, que o rato está preso
+    function comoSePreso(botao) {
+      Object.defineProperty(document, "pointerLockElement", { configurable: true, get: () => renderer.domElement });
+      try { renderer.domElement.dispatchEvent(new MouseEvent("mousedown", { button: botao, bubbles: true })); }
+      finally { delete document.pointerLockElement; }
+    }
+    const livreEmJogo = () => !menuAberto && jaJogou && document.pointerLockElement !== renderer.domElement;
+
+    addEventListener("mousedown", (e) => {
+      const noJogo = e.target === renderer.domElement || document.pointerLockElement === document.body;
+      if (e.isTrusted && e.button === 0 && noJogo && livreEmJogo()) comoSePreso(0);
+    });
+    addEventListener("keydown", (e) => {
+      if (e.code === "KeyF" && !e.repeat && livreEmJogo()) comoSePreso(2);
+    });
+    }
   </script>
 </body>
 </html>
