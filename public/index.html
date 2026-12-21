@@ -3182,7 +3182,7 @@
       if (!jaJogou) { redeWs.send(JSON.stringify({ t: "sai" })); return; }
       const p = player.position;
       redeWs.send(JSON.stringify({ t: "e", x: p.x, y: p.y, z: p.z, r: player.rotation.y, vx: velX, vz: velZ,
-        a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, p: personagemMostrado, s: tipoAtual,
+        a: boneco.rb.estado, va: boneco.rb.vAtq,  ms: performance.now(), p: personagemMostrado, s: tipoAtual,
         nome: String(JOGADOR.nome || "Jogador").slice(0, 16) }));
     }, 66);
 
@@ -3237,6 +3237,40 @@
         const dif = d.r - o.grupo.rotation.y;
         o.grupo.rotation.y += Math.atan2(Math.sin(dif), Math.cos(dif)) * k;
         velX = d.vx; velZ = d.vz;
+        try { animarRoblox(o.rb, dt, []); } catch (erro) { console.error("Online:", erro); }
+      }
+      velX = meuX; velZ = meuZ;
+    };
+        // ONLINE: seguir o caminho real dos outros, com 0,15 s de atraso
+    const redeAtualizarAntes = redeAtualizar;
+    redeAtualizar = function (d) {
+      redeAtualizarAntes(d);
+      const o = redeOutros.get(d.id);
+      if (!o || d.ms === undefined) return;
+      const dif = performance.now() - d.ms;
+      o.desvio = o.desvio === undefined ? dif : Math.min(dif, o.desvio + 0.5);
+      (o.hist ||= []).push(d);
+      if (o.hist.length > 30) o.hist.shift();
+    };
+
+    redeAnimar = function (agora) {
+      requestAnimationFrame(redeAnimar);
+      const dt = Math.max(0, Math.min((agora - redeAntes) / 1000, 0.05)); redeAntes = agora;
+      const meuX = velX, meuZ = velZ;
+      for (const [id, o] of redeOutros) {
+        if (performance.now() - o.visto > 5000) { redeRemover(id); continue; }
+        const h = o.hist;
+        let a = o.d, b = o.d, k = 0;
+        if (h && h.length) {
+          const t = performance.now() - o.desvio - 150;
+          let i = h.length - 1;
+          while (i > 0 && h[i].ms > t) i--;
+          a = h[i]; b = h[i + 1] || a;
+          if (b !== a) k = Math.max(0, Math.min(1, (t - a.ms) / (b.ms - a.ms)));
+        }
+        o.grupo.position.set(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k);
+        o.grupo.rotation.y = a.r + Math.atan2(Math.sin(b.r - a.r), Math.cos(b.r - a.r)) * k;
+        velX = a.vx; velZ = a.vz;
         try { animarRoblox(o.rb, dt, []); } catch (erro) { console.error("Online:", erro); }
       }
       velX = meuX; velZ = meuZ;
