@@ -3275,6 +3275,28 @@
       }
       velX = meuX; velZ = meuZ;
     };
+        // MODO LEVE: ligado por defeito, tecla P alterna · mostra os FPS
+    let modoLeve = true;
+    function aplicarModoLeve() {
+      renderer.setPixelRatio(modoLeve ? 0.75 : Math.min(devicePixelRatio, 2));
+      renderer.setSize(innerWidth, innerHeight);
+      sun.castShadow = !modoLeve;
+    }
+    aplicarModoLeve();
+    addEventListener("keydown", (e) => { if (e.code === "KeyP" && !e.repeat && !menuAberto) { modoLeve = !modoLeve; aplicarModoLeve(); } });
+
+    const fpsEl = document.createElement("div");
+    fpsEl.style.cssText = "position:fixed;right:8px;bottom:8px;color:white;font:14px monospace;text-shadow:0 0 3px black;z-index:50";
+    document.body.appendChild(fpsEl);
+    let fpsN = 0, fpsT = performance.now();
+    (function contar(agora) {
+      requestAnimationFrame(contar);
+      fpsN++;
+      if (agora - fpsT >= 1000) {
+        fpsEl.textContent = Math.round(fpsN * 1000 / (agora - fpsT)) + " FPS" + (modoLeve ? " · leve (P)" : "");
+        fpsN = 0; fpsT = agora;
+      }
+    })(performance.now());
   </script>
 </body>
 </html>
