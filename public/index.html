@@ -3472,6 +3472,101 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
     const ligarAntes = redeLigar;
     redeLigar = function () { ligarAntes(); redeWs.addEventListener("message", receberBloqueio); };
     }
+        // =====================================================================
+    //  SONS · FAÍSCAS · NÚMEROS DE DANO
+    // =====================================================================
+    {
+    let audio = null, ruido = null;
+    function preparar() {
+      if (audio) { if (audio.state === "suspended") audio.resume(); return; }
+      audio = new AudioContext();
+      ruido = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+      const d = ruido.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    addEventListener("pointerdown", preparar, true);
+
+    // um som curto: "ruido" ou um tipo de onda, com a frequência a ir de f1 para f2
+    function som(tipo, f1, f2, dur, forca) {
+      if (!audio) return;
+      const t = audio.currentTime, g = audio.createGain();
+      g.gain.setValueAtTime(Math.max(0.0001, forca * JOGADOR.volume / 100), t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      g.connect(audio.destination);
+      let fonte, alvo;
+      if (tipo === "ruido") {
+        fonte = audio.createBufferSource(); fonte.buffer = ruido;
+        const filtro = audio.createBiquadFilter(); filtro.type = "bandpass"; filtro.Q.value = 1.2;
+        fonte.connect(filtro); filtro.connect(g); alvo = filtro.frequency;
+      } else {
+        fonte = audio.createOscillator(); fonte.type = tipo; fonte.connect(g); alvo = fonte.frequency;
+      }
+      alvo.setValueAtTime(f1, t); alvo.exponentialRampToValueAtTime(f2, t + dur);
+      fonte.start(t); fonte.stop(t + dur);
+    }
+    const somCorte = () => som("ruido", 600, 3000, 0.18, 0.5);
+    const somAcerto = () => { som("ruido", 2500, 400, 0.12, 0.9); som("sine", 160, 50, 0.15, 0.8); };
+    const somBloqueio = () => { som("square", 1900, 1700, 0.15, 0.2); som("triangle", 2850, 2700, 0.3, 0.4); };
+
+    addEventListener("mousedown", () => { if (atacando && tAtaque === 0) somCorte(); });
+
+    const efeitos = [];
+    function faiscas(pos, cor) {
+      for (let i = 0; i < 12; i++) {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ color: cor, fog: false, toneMapped: false }));
+        s.scale.set(0.12, 0.12, 1); s.position.set(pos.x, pos.y + 1.3, pos.z);
+        scene.add(s);
+        efeitos.push({ s, vx: (Math.random() - 0.5) * 8, vy: Math.random() * 5, vz: (Math.random() - 0.5) * 8, g: 18, vida: 0.4 });
+      }
+    }
+    function numero(pos, valor, cor) {
+      const c = document.createElement("canvas"); c.width = 128; c.height = 64;
+      const x = c.getContext("2d");
+      x.font = "bold 48px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+      x.lineWidth = 8; x.strokeStyle = "black"; x.strokeText("-" + valor, 64, 32);
+      x.fillStyle = cor; x.fillText("-" + valor, 64, 32);
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: new THREE.CanvasTexture(c), alphaTest: 0.5, depthTest: false, fog: false, toneMapped: false }));
+      s.scale.set(1.6, 0.8, 1); s.position.set(pos.x + Math.random() - 0.5, pos.y + 2.8, pos.z);
+      scene.add(s);
+      efeitos.push({ s, vx: 0, vy: 1.5, vz: 0, g: 0, vida: 0.8 });
+    }
+
+    let antes = performance.now();
+    (function animar(agora) {
+      requestAnimationFrame(animar);
+      const dt = Math.max(0, Math.min((agora - antes) / 1000, 0.05)); antes = agora;
+      for (let i = efeitos.length - 1; i >= 0; i--) {
+        const e = efeitos[i];
+        e.vida -= dt; e.vy -= e.g * dt;
+        e.s.position.x += e.vx * dt; e.s.position.y += e.vy * dt; e.s.position.z += e.vz * dt;
+        if (e.vida <= 0) {
+          scene.remove(e.s); e.s.material.map?.dispose(); e.s.material.dispose(); efeitos.splice(i, 1);
+        }
+      }
+    })(antes);
+
+    const vidaAnterior = new Map();
+    function receberEfeitos(ev) {
+      let d; try { d = JSON.parse(ev.data); } catch { return; }
+      if (d.t === "sai") vidaAnterior.delete(d.id);
+      if (d.t !== "vida" && d.t !== "morreu") return;
+      const outro = redeOutros.get(d.id);
+      const tinha = vidaAnterior.get(d.id) ?? 100;
+      const dano = d.t === "morreu" ? tinha : tinha - d.vida;
+      vidaAnterior.set(d.id, d.t === "morreu" ? 100 : d.vida);
+      if (dano <= 0 || !jaJogou) return;
+      const rb = outro ? outro.rb : boneco && boneco.rb;
+      const bloqueado = rb && rb.bloqueia && dano <= 9;
+      const pos = outro ? outro.grupo.position : player.position;
+      bloqueado ? somBloqueio() : somAcerto();
+      faiscas(pos, bloqueado ? 0x9fd8ff : 0xffc23a);
+      numero(pos, dano, outro ? "#ffe14a" : "#ff5050");
+    }
+    redeWs.addEventListener("message", receberEfeitos);
+    const ligarAntes = redeLigar;
+    redeLigar = function () { ligarAntes(); redeWs.addEventListener("message", receberEfeitos); };
+    }
   </script>
 </body>
 </html>
