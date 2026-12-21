@@ -3182,7 +3182,7 @@
       if (!jaJogou) { redeWs.send(JSON.stringify({ t: "sai" })); return; }
       const p = player.position;
       redeWs.send(JSON.stringify({ t: "e", x: p.x, y: p.y, z: p.z, r: player.rotation.y, vx: velX, vz: velZ,
-        a: boneco.rb.estado, va: boneco.rb.vAtq,  ms: performance.now(), p: personagemMostrado, s: tipoAtual,
+a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), inv: !!player.userData.invulneravel, p: personagemMostrado, s: tipoAtual,
         nome: String(JOGADOR.nome || "Jogador").slice(0, 16) }));
     }, 66);
 
@@ -3323,6 +3323,89 @@
     };
     $m("bJogar").addEventListener("click", aplicarModoLeve);
     aplicarModoLeve();
+        // =====================================================================
+    //  VIDA E DANO (passo 2)
+    // =====================================================================
+    let meuId = 0, minhasMortes = 0, minhasVitorias = 0;
+    const vidas = new Map();
+
+    const hud = document.createElement("div");
+    hud.style.cssText = "position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:260px;text-align:center;color:white;font:bold 14px sans-serif;text-shadow:0 0 4px black;z-index:5";
+    hud.innerHTML = '<div id="vidaTxt"></div><div style="height:16px;background:#0008;border:2px solid white;border-radius:8px;overflow:hidden"><div id="vidaBarra" style="height:100%;background:#3ddc55"></div></div><div id="placar"></div>';
+    document.body.appendChild(hud);
+    const aviso = document.createElement("div");
+    aviso.style.cssText = "position:fixed;left:0;right:0;top:25%;text-align:center;color:white;font:bold 32px sans-serif;text-shadow:0 0 6px black;pointer-events:none;z-index:5";
+    document.body.appendChild(aviso);
+    const flash = document.createElement("div");
+    flash.style.cssText = "position:fixed;inset:0;background:red;opacity:0;pointer-events:none;transition:opacity .3s;z-index:4";
+    document.body.appendChild(flash);
+
+    function mostrarVida() {
+      const v = vidas.get(meuId) ?? 100;
+      $m("vidaTxt").textContent = "VIDA " + v;
+      $m("vidaBarra").style.width = v + "%";
+      $m("vidaBarra").style.background = v > 40 ? "#3ddc55" : "#ff4040";
+      $m("placar").textContent = "Vitórias " + minhasVitorias + " · Mortes " + minhasMortes;
+    }
+
+    function avisar(texto) {
+      aviso.textContent = texto;
+      clearTimeout(avisar.t);
+      avisar.t = setTimeout(() => (aviso.textContent = ""), 2000);
+    }
+
+    function receberCombate(ev) {
+      let d; try { d = JSON.parse(ev.data); } catch { return; }
+      if (d.t === "ola") { meuId = d.id; vidas.clear(); }
+      if (d.t === "sai") vidas.delete(d.id);
+      if (d.t === "vida") {
+        if (d.id === meuId && d.vida < (vidas.get(meuId) ?? 100)) {
+          flash.style.opacity = 0.45; setTimeout(() => (flash.style.opacity = 0), 100);
+        }
+        vidas.set(d.id, d.vida);
+      }
+      if (d.t === "morreu") {
+        if (d.id === meuId) { minhasMortes++; avisar(d.nomePor + " matou-te!"); reaparecer(); }
+        else if (d.por === meuId) { minhasVitorias++; avisar("Mataste " + d.nome + "!"); }
+      }
+      mostrarVida();
+    }
+    redeWs.addEventListener("message", receberCombate);
+    const redeLigarAntes = redeLigar;
+    redeLigar = function () { redeLigarAntes(); redeWs.addEventListener("message", receberCombate); };
+
+    // ao atacar: vira para onde a câmara olha e acerta em quem estiver à frente
+    addEventListener("mousedown", () => {
+      if (!atacando || tAtaque !== 0) return;
+      player.rotation.y = yaw;
+      setTimeout(() => {
+        const fx = -Math.sin(player.rotation.y), fz = -Math.cos(player.rotation.y);
+        for (const [id, o] of redeOutros) {
+          const dx = o.grupo.position.x - player.position.x, dz = o.grupo.position.z - player.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 3.2 && (dx * fx + dz * fz) / (dist || 1) > 0.3 && redeWs.readyState === 1)
+            redeWs.send(JSON.stringify({ t: "golpe", alvo: id }));
+        }
+      }, 200);
+    });
+
+    // barra de vida por cima dos outros
+    (function barras() {
+      requestAnimationFrame(barras);
+      hud.style.display = jaJogou ? "block" : "none";
+      if (!jaJogou) vidas.delete(meuId);
+      for (const [id, o] of redeOutros) {
+        if (!o.barra) {
+          o.barra = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x3ddc55, fog: false, toneMapped: false }));
+          o.barra.position.y = 2.2;
+          o.grupo.add(o.barra);
+        }
+        const v = vidas.get(id) ?? 100;
+        o.barra.scale.set(1.2 * v / 100, 0.12, 1);
+        o.barra.material.color.set(v > 40 ? 0x3ddc55 : 0xff4040);
+      }
+    })();
+    mostrarVida();
   </script>
 </body>
 </html>
