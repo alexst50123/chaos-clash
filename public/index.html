@@ -3436,7 +3436,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
 
     addEventListener("mousedown", (e) => {
       if (document.pointerLockElement !== renderer.domElement) return;
-      if (e.button === 2 && !atacando) bloquear(true);
+      if (e.button === 2 && !e.isTrusted && !atacando) bloquear(true);
       if (e.button === 0) {
         if (aBloquear || performance.now() < proximoGolpe) e.stopPropagation();   // ainda não podes atacar
         else proximoGolpe = performance.now() + (ESPERA[tipoAtual] || 0.65) * 1000;
@@ -3630,6 +3630,20 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       desenharAntes(cena, cam);
       menuAberto = menu;
     };
+    }
+        // bloquear no F · arrastar a câmara com o rato livre
+    {
+    function fingirBotao(tipo) {
+      renderer.domElement.dispatchEvent(new MouseEvent(tipo, { button: 2, bubbles: true }));
+    }
+    addEventListener("keydown", (e) => { if (e.code === "KeyF" && !e.repeat && !menuAberto) fingirBotao("mousedown"); });
+    addEventListener("keyup", (e) => { if (e.code === "KeyF") fingirBotao("mouseup"); });
+
+    addEventListener("mousemove", (e) => {
+      if (menuAberto || document.pointerLockElement === renderer.domElement || !(e.buttons & 2)) return;
+      yaw -= e.movementX * 0.005 * JOGADOR.sens;
+      pitch = Math.max(0.05, Math.min(1.2, pitch + e.movementY * 0.005 * JOGADOR.sens));
+    });
     }
   </script>
 </body>
