@@ -2848,6 +2848,8 @@
           alvoVZ = dz * SPEED * fatorAgua;
         }
 
+        if (!onGround) { alvoVX *= 0.85; alvoVZ *= 0.85; }
+        
         // aceleração suave
         const acel = 1 - Math.exp(-12 * dt);
         velX += (alvoVX - velX) * acel;
