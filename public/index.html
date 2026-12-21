@@ -3045,6 +3045,35 @@
       reaparecer();
       atualizarResumo();
     };
+    
+    // =====================================================================
+    //  LIMPEZA: sem painéis de texto · sem trocar de personagem/espada em jogo · Esc fecha o menu
+    // =====================================================================
+    // ----- sem os painéis de texto (ajuda no canto esquerdo e estado no canto direito) -----
+    document.getElementById("info").style.display = "none";
+    document.getElementById("estado").style.display = "none";
+
+    // ----- em jogo não se muda de personagem nem de espada (nem se afina a espada) -----
+    const TECLAS_DE_AFINACAO = false;   // põe true se quiseres voltar a ter estas teclas (para testes)
+    const TECLAS_BLOQUEADAS = new Set(["ArrowLeft", "ArrowRight", "KeyZ", "KeyX", "KeyC", "KeyV", "KeyG", "KeyH", "KeyN", "KeyM",
+                                       "KeyB", "KeyT", "KeyY", "KeyI", "KeyK", "KeyJ", "KeyL", "KeyU", "KeyO"]);
+    addEventListener("keydown", (e) => { if (!TECLAS_DE_AFINACAO && !menuAberto && TECLAS_BLOQUEADAS.has(e.code)) e.stopPropagation(); }, true);
+    // o botão "PERSONAGEM E ESPADA" só existe no lobby, não no menu de pausa
+    let menuAbertoEm = 0;
+    const abrirMenuAnterior = abrirMenu;
+    abrirMenu = function () { abrirMenuAnterior(); $m("bEquip").style.display = jaJogou ? "none" : ""; menuAbertoEm = performance.now(); };
+    const lobbyAnterior = bLobby.onclick;
+    bLobby.onclick = () => { lobbyAnterior(); $m("bEquip").style.display = ""; };
+
+    // ----- Esc: fecha o menu de pausa (CONTINUAR); nos ecrãs de definições/escolha volta atrás -----
+    addEventListener("keydown", (e) => {
+      if (e.code !== "Escape" || e.repeat || !menuAberto) return;
+      if (performance.now() - menuAbertoEm < 300) return;   // o Esc que acabou de abrir o menu não conta
+      const ativa = menuEl.querySelector(".tela.ativa");
+      if (ativa && ativa.id === "telaDef") { $m("dVoltar").click(); return; }
+      if (ativa && ativa.id === "telaEquip") { $m("eVoltar").click(); return; }
+      if (jaJogou) $m("bJogar").click();   // menu de pausa: Esc outra vez = CONTINUAR
+    });
   </script>
 </body>
 </html>
