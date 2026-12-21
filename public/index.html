@@ -3209,6 +3209,38 @@
     }
     requestAnimationFrame(redeAnimar);
     redeLigar();
+        // ONLINE: nome sem retângulo e movimento mais suave
+    redeEtiqueta = function (nome) {
+      const c = document.createElement("canvas"); c.width = 256; c.height = 64;
+      const x = c.getContext("2d");
+      x.font = "bold 34px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+      x.lineWidth = 6; x.strokeStyle = "black"; x.strokeText(nome, 128, 32, 250);
+      x.fillStyle = "white"; x.fillText(nome, 128, 32, 250);
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: new THREE.CanvasTexture(c), alphaTest: 0.5, depthWrite: false, fog: false, toneMapped: false }));
+      s.scale.set(2, 0.5, 1); s.position.y = 2.5;
+      return s;
+    };
+
+    redeAnimar = function (agora) {
+      requestAnimationFrame(redeAnimar);
+      const dt = Math.max(0, Math.min((agora - redeAntes) / 1000, 0.05)); redeAntes = agora;
+      const meuX = velX, meuZ = velZ;
+      for (const [id, o] of redeOutros) {
+        const idade = Math.max(0, performance.now() - o.visto);
+        if (idade > 5000) { redeRemover(id); continue; }
+        const d = o.d, k = 1 - Math.exp(-12 * dt);
+        const frente = Math.min(idade / 1000, 0.15);   // adivinha onde o jogador já vai
+        o.grupo.position.x += (d.x + d.vx * frente - o.grupo.position.x) * k;
+        o.grupo.position.y += (d.y - o.grupo.position.y) * k;
+        o.grupo.position.z += (d.z + d.vz * frente - o.grupo.position.z) * k;
+        const dif = d.r - o.grupo.rotation.y;
+        o.grupo.rotation.y += Math.atan2(Math.sin(dif), Math.cos(dif)) * k;
+        velX = d.vx; velZ = d.vz;
+        try { animarRoblox(o.rb, dt, []); } catch (erro) { console.error("Online:", erro); }
+      }
+      velX = meuX; velZ = meuZ;
+    };
   </script>
 </body>
 </html>
