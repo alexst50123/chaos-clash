@@ -2415,7 +2415,7 @@
     const $m = (id) => document.getElementById(id);
     const menuEl = $m("menu");
 
-    function fundoSVG() {
+    function fundoSVG_antigo() {
       let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
       const W = 1600, H = 900, f = (n) => n.toFixed(0);
       let o = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">';
@@ -2480,6 +2480,47 @@
     }
 
     // fundo: se existir public/fundo.jpg usa essa imagem; senão fica o desenho acima
+        function fundoSVG() {
+      let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      const W = 1600, H = 900, f = (n) => n.toFixed(0);
+      let o = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">';
+      o += '<defs><linearGradient id="a1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1a3a"/><stop offset=".35" stop-color="#5b3a73"/><stop offset=".62" stop-color="#d9707a"/><stop offset=".82" stop-color="#f6b38a"/><stop offset="1" stop-color="#ffe2b3"/></linearGradient>' +
+           '<radialGradient id="a2" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff1cf" stop-opacity=".95"/><stop offset=".3" stop-color="#ffc48a" stop-opacity=".5"/><stop offset="1" stop-color="#ff8a6a" stop-opacity="0"/></radialGradient>' +
+           '<linearGradient id="a3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9b0" stop-opacity="0"/><stop offset="1" stop-color="#ffd9b0" stop-opacity=".45"/></linearGradient>' +
+           '<radialGradient id="a4" cx=".6" cy=".55" r=".8"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".7"/></radialGradient></defs>';
+      o += '<rect width="' + W + '" height="' + H + '" fill="url(#a1)"/>';
+      o += '<circle cx="1010" cy="560" r="420" fill="url(#a2)"/><circle cx="1010" cy="560" r="92" fill="#fff4d8"/>';
+      for (let i = 0; i < 70; i++) o += '<circle cx="' + f(rnd() * W) + '" cy="' + f(rnd() * 360) + '" r="' + (0.5 + rnd() * 1.2).toFixed(1) + '" fill="#fff" opacity="' + (0.2 + rnd() * 0.5).toFixed(2) + '"/>';
+      const monte = (base, amp, cor, op, fq) => { let d = 'M0,' + H; for (let x = 0; x <= W; x += 30) d += ' L' + x + ',' + f(base - amp * (0.5 + 0.5 * Math.sin(x * fq + base)) * (0.6 + 0.4 * Math.cos(x * fq * 0.37)) - rnd() * amp * 0.25); o += '<path d="' + d + ' L' + W + ',' + H + ' Z" fill="' + cor + '" opacity="' + op + '"/>'; };
+      monte(600, 140, '#8a5f8e', 0.85, 0.005);
+      o += '<rect x="0" y="520" width="' + W + '" height="200" fill="url(#a3)"/>';
+      monte(665, 120, '#5e4376', 0.95, 0.007);
+      o += '<rect x="0" y="600" width="' + W + '" height="170" fill="url(#a3)"/>';
+      // pagode
+      const pag = (x, y, k) => { let g = '<g fill="#1a1228">'; let yy = y;
+        for (let i = 0; i < 4; i++) { const w = (112 - i * 20) * k, h = 44 * k; g += '<rect x="' + f(x - w * 0.62) + '" y="' + f(yy - h) + '" width="' + f(w * 1.24) + '" height="' + f(h) + '"/>';
+          g += '<path d="M' + f(x - w) + ',' + f(yy - h + 8 * k) + ' Q' + f(x - w * 0.55) + ',' + f(yy - h - 4 * k) + ' ' + f(x) + ',' + f(yy - h - 34 * k) + ' Q' + f(x + w * 0.55) + ',' + f(yy - h - 4 * k) + ' ' + f(x + w) + ',' + f(yy - h + 8 * k) + ' L' + f(x + w * 0.7) + ',' + f(yy - h + 16 * k) + ' L' + f(x - w * 0.7) + ',' + f(yy - h + 16 * k) + ' Z"/>'; yy -= h + 30 * k; }
+        return g + '<rect x="' + (x - 2) + '" y="' + f(yy - 52 * k) + '" width="4" height="' + f(56 * k) + '"/></g>'; };
+      o += pag(1290, 690, 1.25);
+      monte(735, 100, '#3a2c52', 1, 0.009);
+      // torii
+      const tx = 560, ty = 790;
+      o += '<g fill="#8f1730"><rect x="' + (tx - 118) + '" y="' + (ty - 290) + '" width="22" height="290"/><rect x="' + (tx + 96) + '" y="' + (ty - 290) + '" width="22" height="290"/><rect x="' + (tx - 140) + '" y="' + (ty - 236) + '" width="280" height="16"/>' +
+           '<path d="M' + (tx - 190) + ',' + (ty - 300) + ' Q' + tx + ',' + (ty - 270) + ' ' + (tx + 190) + ',' + (ty - 300) + ' L' + (tx + 176) + ',' + (ty - 276) + ' Q' + tx + ',' + (ty - 246) + ' ' + (tx - 176) + ',' + (ty - 276) + ' Z"/></g>';
+      o += '<path d="M0,' + H + ' L0,800 Q380,745 800,808 T1600,790 L1600,' + H + ' Z" fill="#120c1c"/>';
+      for (let x = 0; x < W; x += 14) o += '<path d="M' + x + ',' + f(800 + Math.sin(x * 0.004) * 10 + 10) + ' l3,-' + f(10 + rnd() * 16) + ' l3,' + 0 + ' Z" fill="#120c1c"/>';
+      // katana espetada no chão
+      const sx = 1140, gy = 818;
+      o += '<ellipse cx="' + sx + '" cy="' + (gy + 4) + '" rx="46" ry="9" fill="#000" opacity=".5"/>';
+      o += '<polygon points="' + (sx - 9) + ',' + (gy - 200) + ' ' + (sx + 9) + ',' + (gy - 200) + ' ' + (sx + 5) + ',' + gy + ' ' + sx + ',' + (gy + 6) + ' ' + (sx - 5) + ',' + gy + '" fill="#cfd6e6" stroke="#ffd9b0" stroke-opacity=".7" stroke-width="2"/>';
+      o += '<line x1="' + (sx + 3) + '" y1="' + (gy - 196) + '" x2="' + (sx + 2) + '" y2="' + (gy - 4) + '" stroke="#fff" stroke-opacity=".7" stroke-width="2"/>';
+      o += '<rect x="' + (sx - 34) + '" y="' + (gy - 212) + '" width="68" height="13" rx="5" fill="#c9a04a"/><rect x="' + (sx - 7) + '" y="' + (gy - 306) + '" width="14" height="96" fill="#1d2b6a"/>';
+      for (let k = 0; k < 8; k++) o += '<line x1="' + (sx - 7) + '" y1="' + (gy - 300 + k * 12) + '" x2="' + (sx + 7) + '" y2="' + (gy - 292 + k * 12) + '" stroke="#e9d27a" stroke-width="2"/>';
+      o += '<circle cx="' + sx + '" cy="' + (gy - 312) + '" r="9" fill="#c9a04a"/>';
+      for (let i = 0; i < 90; i++) { const x = rnd() * W, y = rnd() * H, r = 4 + rnd() * 8; o += '<ellipse cx="' + f(x) + '" cy="' + f(y) + '" rx="' + r.toFixed(1) + '" ry="' + (r * 0.55).toFixed(1) + '" fill="' + (rnd() < 0.5 ? '#ffb6c8' : '#ff8fb0') + '" opacity="' + (0.35 + rnd() * 0.55).toFixed(2) + '" transform="rotate(' + f(rnd() * 360) + ' ' + f(x) + ' ' + f(y) + ')"/>'; }
+      o += '<rect width="' + W + '" height="' + H + '" fill="url(#a4)"/></svg>';
+      return o;
+    }
     $m("mFundo").innerHTML = fundoSVG();
     { const im = new Image(); im.onload = () => { $m("mFundo").innerHTML = ""; $m("mFundo").style.backgroundImage = "url(fundo.jpg)"; }; im.src = "fundo.jpg"; }
 
@@ -3074,6 +3115,100 @@
       if (ativa && ativa.id === "telaEquip") { $m("eVoltar").click(); return; }
       if (jaJogou) $m("bJogar").click();   // menu de pausa: Esc outra vez = CONTINUAR
     });
+        // =====================================================================
+    //  ONLINE (passo 1): ver os outros jogadores
+    // =====================================================================
+    const redeOutros = new Map();
+    let redeWs = null, redeGolpes = 0;
+
+    function redeLigar() {
+      redeWs = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host);
+      redeWs.onmessage = (ev) => {
+        let d; try { d = JSON.parse(ev.data); } catch { return; }
+        try { if (d.t === "sai") redeRemover(d.id); else if (d.t === "e") redeAtualizar(d); }
+        catch (erro) { console.error("Online:", erro); }
+      };
+      redeWs.onclose = () => { for (const id of [...redeOutros.keys()]) redeRemover(id); setTimeout(redeLigar, 3000); };
+    }
+
+    function redeEtiqueta(nome) {
+      const c = document.createElement("canvas"); c.width = 256; c.height = 64;
+      const x = c.getContext("2d");
+      x.font = "bold 34px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+      x.lineWidth = 6; x.strokeStyle = "black"; x.strokeText(nome, 128, 32, 250);
+      x.fillStyle = "white"; x.fillText(nome, 128, 32, 250);
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) }));
+      s.scale.set(2, 0.5, 1); s.position.y = 2.5;
+      return s;
+    }
+
+    function redeCriar(d) {
+      const rb = construirRoblox(ROBLOX_PRESETS[PERSONAGENS[d.p].roblox] || PERSONAGENS[d.p].roblox);
+      const modelo = new THREE.Group();
+      modelo.rotation.y = MODELO_ROT; modelo.scale.setScalar(ROBLOX_ESCALA); modelo.add(rb.raiz);
+      const espada = new THREE.Group();
+      const lamina = criarEspada("comum", d.s);
+      lamina.position.y = deslocaEspada;
+      espada.add(lamina); espada.scale.setScalar(ESPADA_ESCALA); espada.quaternion.copy(ROBLOX_BASE_ESPADA);
+      rb.slot.add(espada);
+      const grupo = new THREE.Group();
+      grupo.add(modelo, redeEtiqueta(d.nome));
+      grupo.position.set(d.x, d.y, d.z); grupo.rotation.y = d.r;
+      scene.add(grupo);
+      return { grupo, rb, chave: d.p + d.s + d.nome, d, golpe: d.g, anim: "" };
+    }
+
+    function redeRemover(id) {
+      const o = redeOutros.get(id);
+      if (o) { scene.remove(o.grupo); redeOutros.delete(id); }
+    }
+
+    function redeAtualizar(d) {
+      if (!PERSONAGENS[d.p]) return;
+      let o = redeOutros.get(d.id);
+      if (o && o.chave !== d.p + d.s + d.nome) { redeRemover(d.id); o = null; }
+      if (!o) { o = redeCriar(d); redeOutros.set(d.id, o); }
+      if (o.anim !== d.a || o.golpe !== d.g) {
+        const acao = o.rb.acao(d.a);
+        acao.timeScale = d.va; acao.play();
+        o.anim = d.a; o.golpe = d.g;
+      }
+      o.d = d; o.visto = performance.now();
+    }
+
+    // envia a minha posição 15 vezes por segundo (no lobby não apareço)
+    setInterval(() => {
+      if (!redeWs || redeWs.readyState !== 1 || !boneco || !boneco.rb) return;
+      if (!jaJogou) { redeWs.send(JSON.stringify({ t: "sai" })); return; }
+      const p = player.position;
+      redeWs.send(JSON.stringify({ t: "e", x: p.x, y: p.y, z: p.z, r: player.rotation.y, vx: velX, vz: velZ,
+        a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, p: personagemMostrado, s: tipoAtual,
+        nome: String(JOGADOR.nome || "Jogador").slice(0, 16) }));
+    }, 66);
+
+    addEventListener("mousedown", () => { if (atacando && tAtaque === 0) redeGolpes++; });
+
+    // desenha os outros com movimento suave
+    let redeAntes = performance.now();
+    function redeAnimar(agora) {
+      requestAnimationFrame(redeAnimar);
+      const dt = Math.min((agora - redeAntes) / 1000, 0.05); redeAntes = agora;
+      const meuX = velX, meuZ = velZ;
+      for (const [id, o] of redeOutros) {
+        if (agora - o.visto > 5000) { redeRemover(id); continue; }
+        const d = o.d, k = 1 - Math.exp(-15 * dt);
+        o.grupo.position.x += (d.x - o.grupo.position.x) * k;
+        o.grupo.position.y += (d.y - o.grupo.position.y) * k;
+        o.grupo.position.z += (d.z - o.grupo.position.z) * k;
+        const dif = d.r - o.grupo.rotation.y;
+        o.grupo.rotation.y += Math.atan2(Math.sin(dif), Math.cos(dif)) * k;
+        velX = d.vx; velZ = d.vz;          // a animação das pernas usa a velocidade
+        try { animarRoblox(o.rb, dt, []); } catch (erro) { console.error("Online:", erro); }
+      }
+      velX = meuX; velZ = meuZ;
+    }
+    requestAnimationFrame(redeAnimar);
+    redeLigar();
   </script>
 </body>
 </html>
