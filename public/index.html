@@ -3756,6 +3756,56 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       }
     };
     }
+        // bloqueio: a espada fica atravessada à frente do corpo
+    {
+    const animarAntes = animarRoblox;
+
+    // descobre para onde aponta a lâmina e qual é o lado largo
+    function medir(espada) {
+      espada.updateWorldMatrix(true, true);
+      const inv = espada.matrixWorld.clone().invert(), p = new THREE.Vector3();
+      const ponta = new THREE.Vector3(), caixa = new THREE.Box3();
+      espada.traverse((o) => {
+        if (!o.isMesh) return;
+        const pos = o.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          p.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
+          caixa.expandByPoint(p);
+          if (p.lengthSq() > ponta.lengthSq()) ponta.copy(p);
+        }
+      });
+      const t = caixa.getSize(new THREE.Vector3());
+      const u = ponta.normalize();
+      const n = t.x <= t.y && t.x <= t.z ? new THREE.Vector3(1, 0, 0) : t.y <= t.z ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
+      n.addScaledVector(u, -n.dot(u)).normalize();
+      return base(u, n).invert();
+    }
+    function base(u, n) {
+      const m = new THREE.Matrix4().makeBasis(u, n, new THREE.Vector3().crossVectors(u, n));
+      return new THREE.Quaternion().setFromRotationMatrix(m);
+    }
+
+    animarRoblox = function (rb, dt, ouvintes) {
+      animarAntes(rb, dt, ouvintes);
+      const espada = rb.slot.children[rb.slot.children.length - 1];
+      if (!espada) return;
+      if (!rb.bloqueia) {
+        if (espada.userData.antes) { espada.quaternion.copy(espada.userData.antes); espada.userData.antes = null; }
+        return;
+      }
+      rb.j.ombroD.rotation.set(-0.8, 0, -0.15); rb.j.cotoD.rotation.set(-0.8, 0, 0); rb.j.pulsoD.rotation.set(0, 0, 0);
+      rb.j.ombroE.rotation.set(-1.0, 0, 0.35); rb.j.cotoE.rotation.set(-0.9, 0, 0);
+
+      espada.userData.antes ||= espada.quaternion.clone();
+      espada.userData.medida ||= medir(espada);
+      const rumo = rb.raiz.parent.parent.getWorldQuaternion(new THREE.Quaternion());
+      const lamina = new THREE.Vector3(-0.8, 0.6, 0).applyQuaternion(rumo);   // para cima e para a esquerda
+      const frente = new THREE.Vector3(0, 0, -1).applyQuaternion(rumo);
+      const alvo = base(lamina.normalize(), frente).multiply(espada.userData.medida);
+      rb.slot.updateWorldMatrix(true, false);
+      espada.quaternion.copy(rb.slot.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(alvo));
+    };
+    }
   </script>
 </body>
 </html>
