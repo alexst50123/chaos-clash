@@ -3710,6 +3710,20 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       barra.textContent = agora < pronto ? "Dash " + ((pronto - agora) / 1000).toFixed(1) + " s" : "Dash pronto (Q)";
     })();
     }
+        // animação do dash: corpo inclinado, braços para trás, pernas abertas
+    {
+    const animarAntes = animarRoblox;
+    animarRoblox = function (rb, dt, ouvintes) {
+      animarAntes(rb, dt, ouvintes);
+      if (Math.hypot(velX, velZ) < 14) return;   // só a velocidade de dash
+      const J = rb.j;
+      J.corpo.rotation.x = 0.6;
+      J.ombroD.rotation.set(1.1, 0, -0.3); J.cotoD.rotation.set(-0.3, 0, 0);
+      J.ombroE.rotation.set(1.1, 0, 0.3); J.cotoE.rotation.set(-0.3, 0, 0);
+      J.ancaE.rotation.x = -1.0; J.joelhoE.rotation.x = 0.9;
+      J.ancaD.rotation.x = 0.7; J.joelhoD.rotation.x = 0.4;
+    };
+    }
   </script>
 </body>
 </html>
