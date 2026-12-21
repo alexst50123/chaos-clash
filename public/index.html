@@ -3724,6 +3724,38 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       J.ancaD.rotation.x = 0.7; J.joelhoD.rotation.x = 0.4;
     };
     }
+        // animação do dash suave, com pó
+    {
+    const animarAntes = animarRoblox;
+    const ponto = new THREE.Vector3();
+    animarRoblox = function (rb, dt, ouvintes) {
+      const x = velX, z = velZ, v = Math.hypot(x, z), aDash = v > 14;
+      if (aDash) { velX = x * 9 / v; velZ = z * 9 / v; }   // desliga as animações de dash antigas
+      animarAntes(rb, dt, ouvintes);
+      velX = x; velZ = z;
+
+      rb.dk = (rb.dk || 0) + ((aDash ? 1 : 0) - (rb.dk || 0)) * (1 - Math.exp(-(aDash ? 22 : 10) * dt));
+      const k = rb.dk;
+      if (k < 0.02) return;
+      const J = rb.j;
+      const ir = (junta, eixo, alvo) => { junta.rotation[eixo] += (alvo - junta.rotation[eixo]) * k; };
+      ir(J.corpo, "x", 0.38); ir(J.cintura, "y", 0.25);
+      ir(J.ombroD, "x", 0.7); ir(J.ombroD, "z", -0.25); ir(J.cotoD, "x", -0.25);
+      ir(J.ombroE, "x", 0.5); ir(J.ombroE, "z", 0.2); ir(J.cotoE, "x", -0.5);
+      ir(J.ancaE, "x", -0.75); ir(J.joelhoE, "x", 0.95);
+      ir(J.ancaD, "x", 0.55); ir(J.joelhoD, "x", 0.25);
+      J.corpo.position.y -= 0.18 * k;
+
+      if (aDash && performance.now() > (rb.po || 0)) {
+        rb.po = performance.now() + 30;
+        rb.raiz.getWorldPosition(ponto);
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }));
+        s.position.set(ponto.x, ponto.y + 0.3, ponto.z); s.scale.set(0.45, 0.45, 1);
+        scene.add(s);
+        setTimeout(() => { scene.remove(s); s.material.dispose(); }, 220);
+      }
+    };
+    }
   </script>
 </body>
 </html>
