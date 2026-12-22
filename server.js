@@ -57,9 +57,9 @@ function golpe(quem, idAlvo) {
   if (alvo.bloqueia && deFrente) dano = Math.round(dano * (danoArma >= 18 ? 0.5 : 0.2));
   alvo.vida -= dano;
     if (!(alvo.bloqueia && deFrente) && Date.now() > (alvo.imune || 0)) {
-    alvo.stun = Date.now() + 400;
-    alvo.imune = Date.now() + 1400;
-    alvo.send(JSON.stringify({ t: "stun", ms: 400 }));
+    alvo.stun = Date.now() + 500;
+    alvo.imune = Date.now() + 1500;
+    alvo.send(JSON.stringify({ t: "stun", ms: 500 }));
   }
   if (alvo.vida <= 0) {
     alvo.vida = 100;
