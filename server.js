@@ -17,6 +17,7 @@ const ARMAS = {
   cimitarra: [11, 0.7], espada: [13, 0.8], gelo: [13, 0.8], claymore: [18, 1.15], fogo: [18, 1.15],
 };
 for (const n of ["gelo", "fogo", "sombra", "veneno", "sangue", "trovao"]) ARMAS[n][0] = 11;
+
 function enviar(dados, menos) {
   const texto = JSON.stringify(dados);
   wss.clients.forEach((c) => c !== menos && c.readyState === 1 && c.send(texto));
@@ -35,6 +36,7 @@ wss.on("connection", (ws) => {
     if (d.t === "e") { ws.estado = d; enviar({ ...d, id }, ws); }
     else if (d.t === "sai") { ws.estado = null; ws.vida = 100; enviar({ t: "sai", id }, ws); }
     else if (d.t === "golpe") golpe(ws, d.alvo);
+    else if (d.t === "combo") ws.combo = d.n;
     else if (d.t === "bloq") { ws.bloqueia = !!d.on; enviar({ t: "bloq", id, on: ws.bloqueia }, ws); }
   });
   ws.on("close", () => enviar({ t: "sai", id }, ws));
@@ -56,10 +58,18 @@ function golpe(quem, idAlvo) {
   const deFrente = (-Math.sin(b.r) * dx - Math.cos(b.r) * dz) / (Math.hypot(dx, dz) || 1) > 0.2;
   if (alvo.bloqueia && deFrente) dano = Math.round(dano * (danoArma >= 18 ? 0.5 : 0.2));
   alvo.vida -= dano;
-    if (!(alvo.bloqueia && deFrente) && Date.now() > (alvo.imune || 0)) {
-    alvo.stun = Date.now() + 500;
-    alvo.imune = Date.now() + 1500;
-    alvo.send(JSON.stringify({ t: "stun", ms: 500 }));
+  if (!(alvo.bloqueia && deFrente)) {
+    const quinto = quem.combo === 5;
+    // o stun dura até ao próximo golpe desta arma; o 5.º manda pelos ares
+    const ms = quinto ? 1200 : Math.round(espera * 1000) + 100;
+    alvo.stun = Date.now() + ms;
+    alvo.send(JSON.stringify({ t: "stun", ms }));
+    if (quinto) {
+      quem.combo = 0;
+      const n = Math.hypot(dx, dz) || 1;
+      alvo.send(JSON.stringify({ t: "voar", dx: -dx / n, dz: -dz / n }));
+      enviar({ t: "voo", id: alvo.id });
+    }
   }
   if (alvo.vida <= 0) {
     alvo.vida = 100;

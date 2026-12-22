@@ -3841,6 +3841,75 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       if (stunado()) { velX *= 0.8; velZ *= 0.8; }
     })();
     }
+        // =====================================================================
+    //  COMBO DE 5 GOLPES + VOAR PELOS ARES
+    // =====================================================================
+    {
+    const PAUSA = 1500;    // descanso depois do 5.º golpe (milissegundos)
+    const FORCA = 26;      // quão longe o 5.º golpe atira
+    let n = 0, ultimo = 0, descansaAte = 0, voarAte = 0, vx = 0, vz = 0;
+
+    addEventListener("mousedown", (e) => {
+      if (e.button === 0 && performance.now() < descansaAte) e.stopPropagation();
+    }, true);
+
+    addEventListener("mousedown", () => {
+      const agora = performance.now();
+      if (!atacando || tAtaque !== 0 || agora - ultimo < 100) return;
+      n = agora - ultimo > 2000 ? 1 : n + 1;
+      ultimo = agora;
+      if (redeWs.readyState === 1) redeWs.send(JSON.stringify({ t: "combo", n }));
+      if (n >= 5) { n = 0; ultimo = 0; descansaAte = agora + PAUSA; }
+    });
+
+    function receberVoo(ev) {
+      let d; try { d = JSON.parse(ev.data); } catch { return; }
+      if (d.t === "voar" && jaJogou) {
+        vx = d.dx * FORCA; vz = d.dz * FORCA;
+        voarAte = performance.now() + 350;
+        vy = 9; onGround = false;
+      }
+      if (d.t === "voo") {
+        const o = redeOutros.get(d.id);
+        const rb = o ? o.rb : boneco && boneco.rb;
+        if (rb) rb.voo = performance.now();
+      }
+    }
+    redeWs.addEventListener("message", receberVoo);
+    const ligarAntes = redeLigar;
+    redeLigar = function () { ligarAntes(); redeWs.addEventListener("message", receberVoo); };
+
+    (function empurrar() {
+      requestAnimationFrame(empurrar);
+      if (performance.now() < voarAte) { velX = vx; velZ = vz; }
+    })();
+
+    // cai de costas, esbraceja e levanta-se
+    const animarAntes = animarRoblox;
+    animarRoblox = function (rb, dt, ouvintes) {
+      animarAntes(rb, dt, ouvintes);
+      const t = (performance.now() - (rb.voo ?? -9999)) / 1000;
+      const raiz = rb.raiz;
+      raiz.userData.base ||= { y: raiz.position.y, z: raiz.position.z };
+      const base = raiz.userData.base;
+      if (t > 1.2) {
+        if (raiz.userData.caido) { raiz.rotation.x = 0; raiz.position.y = base.y; raiz.position.z = base.z; raiz.userData.caido = false; }
+        return;
+      }
+      raiz.userData.caido = true;
+      const k = t < 0.25 ? t / 0.25 : t > 0.85 ? Math.max(0, (1.2 - t) / 0.35) : 1;
+      const a = -1.35 * k, h = 2;
+      raiz.rotation.x = a;
+      raiz.position.y = base.y + h * (1 - Math.cos(a)) - 1.1 * k;
+      raiz.position.z = base.z - h * Math.sin(a);
+      const s = Math.sin(t * 22) * 0.35 * Math.max(0, 1 - t);
+      const J = rb.j;
+      J.ombroD.rotation.set(-2.2 * k + s, 0, -0.8 * k); J.cotoD.rotation.set(-0.4, 0, 0);
+      J.ombroE.rotation.set(-2.0 * k - s, 0, 0.9 * k); J.cotoE.rotation.set(-0.6, 0, 0);
+      J.ancaE.rotation.x = -0.9 * k + s; J.joelhoE.rotation.x = 0.8 * k;
+      J.ancaD.rotation.x = -0.4 * k - s; J.joelhoD.rotation.x = 0.4 * k;
+    };
+    }
   </script>
 </body>
 </html>
