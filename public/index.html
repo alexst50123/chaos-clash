@@ -2849,6 +2849,7 @@
         }
 
         if (!onGround) { alvoVX *= 0.85; alvoVZ *= 0.85; }
+        if (performance.now() < (player.userData.parado || 0)) { alvoVX = 0; alvoVZ = 0; }
 
         // aceleração suave
         const acel = 1 - Math.exp(-12 * dt);
@@ -3959,6 +3960,92 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       J.ombroD.rotation.set(0.3 * k, 0, -0.9 * k + treme); J.cotoD.rotation.set(-0.7 * k, 0, 0);
       J.ombroE.rotation.set(0.3 * k, 0, 0.9 * k + treme); J.cotoE.rotation.set(-0.7 * k, 0, 0);
     };
+    }
+        // =====================================================================
+    //  PARRY · GUARD · BLOCK BREAK
+    // =====================================================================
+    {
+    const guardas = new Map();
+    let meu = 0, ultimoParry = 0;
+    const parado = () => performance.now() < (player.userData.parado || 0);
+
+    const painel = document.createElement("div");
+    painel.style.cssText = "position:fixed;left:50%;bottom:105px;transform:translateX(-50%);width:200px;height:8px;background:#0008;border:1px solid white;border-radius:4px;overflow:hidden;z-index:5;display:none";
+    const barra = document.createElement("div");
+    barra.style.cssText = "height:100%;background:#ffb020;width:0";
+    painel.appendChild(barra);
+    const texto = document.createElement("div");
+    texto.style.cssText = "position:fixed;left:0;right:0;top:35%;text-align:center;color:#9fe8ff;font:bold 40px sans-serif;text-shadow:0 0 8px black;pointer-events:none;z-index:6";
+    document.body.append(painel, texto);
+
+    function gritar(t) {
+      texto.textContent = t;
+      clearTimeout(gritar.t);
+      gritar.t = setTimeout(() => (texto.textContent = ""), 700);
+    }
+    function tinir(f) {
+      const a = tinir.a || (tinir.a = new AudioContext());
+      a.resume();
+      const o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+      o.type = "triangle"; o.frequency.value = f;
+      g.gain.setValueAtTime(Math.max(0.0001, 0.5 * JOGADOR.volume / 100), t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + 0.35);
+    }
+
+    // guarda de cada um, a descer sozinha depois de 2 s sem golpes
+    function valor(id) {
+      const g = guardas.get(id);
+      return g ? Math.max(0, g.g - Math.max(0, performance.now() - g.t - 2000) * 0.025) : 0;
+    }
+
+    // F: tentar parry (funciona mesmo atordoado)
+    addEventListener("keydown", (e) => {
+      if (e.code !== "KeyF" || e.repeat || menuAberto || !jaJogou) return;
+      if (performance.now() - ultimoParry < 700) return;
+      ultimoParry = performance.now();
+      if (redeWs.readyState === 1) redeWs.send(JSON.stringify({ t: "parry" }));
+      const rb = boneco && boneco.rb;
+      if (rb && parado()) { rb.bloqueia = true; setTimeout(() => (rb.bloqueia = false), 300); }
+    }, true);
+
+    // atordoado: não se anda nem salta
+    addEventListener("keydown", (e) => {
+      if (parado() && ["KeyW", "KeyA", "KeyS", "KeyD", "Space"].includes(e.code)) e.stopPropagation();
+    }, true);
+
+    function receberParry(ev) {
+      let d; try { d = JSON.parse(ev.data); } catch { return; }
+      if (d.t === "ola") { meu = d.id; guardas.clear(); }
+      if (d.t === "stun") {
+        player.userData.parado = performance.now() + d.ms;
+        if (d.ms) for (const k of ["KeyW", "KeyA", "KeyS", "KeyD", "Space"]) keys[k] = false;
+      }
+      if (d.t === "guarda") guardas.set(d.id, { g: d.g, t: performance.now() });
+      if (d.t === "morreu" || d.t === "sai") guardas.delete(d.id);
+      if (d.t === "parry") { tinir(1800); if (d.id === meu) gritar("PARRY!"); else if (parado()) gritar("LEVASTE PARRY!"); }
+      if (d.t === "quebra") { tinir(220); if (d.id === meu) gritar("BLOCK BREAK!"); }
+    }
+    redeWs.addEventListener("message", receberParry);
+    const ligarAntes = redeLigar;
+    redeLigar = function () { ligarAntes(); redeWs.addEventListener("message", receberParry); };
+
+    (function desenhar() {
+      requestAnimationFrame(desenhar);
+      const v = valor(meu);
+      painel.style.display = jaJogou && v > 0 ? "block" : "none";
+      barra.style.width = v + "%";
+      for (const [id, o] of redeOutros) {
+        if (!o.guarda) {
+          o.guarda = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffb020, fog: false, toneMapped: false }));
+          o.guarda.position.y = 2.04;
+          o.grupo.add(o.guarda);
+        }
+        const g = valor(id);
+        o.guarda.visible = g > 0;
+        o.guarda.scale.set(1.2 * g / 100, 0.08, 1);
+      }
+    })();
     }
   </script>
 </body>

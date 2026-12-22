@@ -10,6 +10,8 @@ const wss = new WebSocketServer({ server, maxPayload: 1024 });
 let proximoId = 1;
 
 const ALCANCE = 4;
+const JANELA_PARRY = 300;   // ms em que o parry apanha o golpe
+const RECARGA_PARRY = 700;  // ms entre tentativas de parry
 // arma: [dano, segundos entre golpes]
 const ARMAS = {
   adaga: [6, 0.4], rapieira: [8, 0.5], sangue: [8, 0.5], gladio: [9, 0.55], trovao: [9, 0.55],
@@ -26,7 +28,7 @@ function enviar(dados, menos) {
 wss.on("connection", (ws) => {
   const id = proximoId++;
   ws.id = id; ws.vida = 100; ws.estado = null; ws.ultimo = 0;
-  ws.bloqueia = false;
+  ws.bloqueia = false; ws.guarda = 0;
   ws.send(JSON.stringify({ t: "ola", id }));
 
   ws.on("message", (msg) => {
@@ -37,6 +39,12 @@ wss.on("connection", (ws) => {
     else if (d.t === "sai") { ws.estado = null; ws.vida = 100; enviar({ t: "sai", id }, ws); }
     else if (d.t === "golpe") golpe(ws, d.alvo);
     else if (d.t === "combo") ws.combo = d.n;
+    else if (d.t === "parry") {
+      const agora = Date.now();
+      if (agora < (ws.quebrado || 0) || agora - (ws.tentou || 0) < RECARGA_PARRY) return;
+      ws.tentou = agora;
+      ws.parryAte = agora + JANELA_PARRY;
+    }
     else if (d.t === "bloq") { ws.bloqueia = !!d.on; enviar({ t: "bloq", id, on: ws.bloqueia }, ws); }
   });
   ws.on("close", () => enviar({ t: "sai", id }, ws));
@@ -53,26 +61,50 @@ function golpe(quem, idAlvo) {
   if (Date.now() - quem.ultimo < espera * 1000 - 150) return;
   if (Math.hypot(a.x - b.x, a.z - b.z) > ALCANCE || Math.abs(a.y - b.y) > 2.5) return;
   quem.ultimo = Date.now();
-  let dano = danoArma;
+  const agora = Date.now();
   const dx = a.x - b.x, dz = a.z - b.z;
   const deFrente = (-Math.sin(b.r) * dx - Math.cos(b.r) * dz) / (Math.hypot(dx, dz) || 1) > 0.2;
-  if (alvo.bloqueia && deFrente) dano = Math.round(dano * (danoArma >= 18 ? 0.5 : 0.2));
-  alvo.vida -= dano;
-  if (!(alvo.bloqueia && deFrente)) {
-    const quinto = quem.combo === 5;
-    // o stun dura até ao próximo golpe desta arma; o 5.º manda pelos ares
-    const ms = quinto ? 1200 : Math.round(espera * 1000) + 100;
-    alvo.stun = Date.now() + ms;
-    alvo.send(JSON.stringify({ t: "stun", ms }));
-    if (quinto) {
-      quem.combo = 0;
-      const n = Math.hypot(dx, dz) || 1;
-      alvo.send(JSON.stringify({ t: "voar", dx: -dx / n, dz: -dz / n }));
-      enviar({ t: "voo", id: alvo.id });
+
+  // PARRY: quem atacou é que fica atordoado
+  if (agora < (alvo.parryAte || 0)) {
+    alvo.parryAte = 0; alvo.tentou = 0; alvo.stun = 0; quem.combo = 0;
+    quem.stun = agora + 1000;
+    quem.send(JSON.stringify({ t: "stun", ms: 1000 }));
+    alvo.send(JSON.stringify({ t: "stun", ms: 0 }));
+    enviar({ t: "parry", id: alvo.id });
+    return;
+  }
+
+  // BLOQUEIO: enche a guarda, não tira vida
+  if (alvo.bloqueia && deFrente) {
+    const parado = agora - (alvo.levou || 0);
+    alvo.guarda = Math.max(0, alvo.guarda - Math.max(0, parado - 2000) * 0.025) + danoArma * 2.5;
+    alvo.levou = agora;
+    if (alvo.guarda >= 100) {
+      alvo.guarda = 0; alvo.bloqueia = false;
+      alvo.stun = agora + 2000; alvo.quebrado = agora + 2000; alvo.parryAte = 0;
+      alvo.send(JSON.stringify({ t: "stun", ms: 2000 }));
+      enviar({ t: "bloq", id: alvo.id, on: false });
+      enviar({ t: "quebra", id: alvo.id });
     }
+    enviar({ t: "guarda", id: alvo.id, g: Math.round(alvo.guarda) });
+    return;
+  }
+
+  // golpe em cheio
+  alvo.vida -= danoArma;
+  const quinto = quem.combo === 5;
+  const ms = quinto ? 1200 : Math.round(espera * 1000) + 100;
+  alvo.stun = agora + ms;
+  alvo.send(JSON.stringify({ t: "stun", ms }));
+  if (quinto) {
+    quem.combo = 0;
+    const n = Math.hypot(dx, dz) || 1;
+    alvo.send(JSON.stringify({ t: "voar", dx: -dx / n, dz: -dz / n }));
+    enviar({ t: "voo", id: alvo.id });
   }
   if (alvo.vida <= 0) {
-    alvo.vida = 100;
+    alvo.vida = 100; alvo.guarda = 0;
     alvo.estado = null;
     enviar({ t: "morreu", id: alvo.id, por: quem.id, nomePor: a.nome, nome: b.nome });
   }
