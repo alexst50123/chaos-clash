@@ -3910,6 +3910,56 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       J.ancaD.rotation.x = -0.4 * k - s; J.joelhoD.rotation.x = 0.4 * k;
     };
     }
+        // animação de quem é atingido: solavanco + estrelas
+    {
+    const TEMPO = 0.7;   // segundos
+    const vidaDe = new Map();
+
+    function receberDor(ev) {
+      let d; try { d = JSON.parse(ev.data); } catch { return; }
+      if (d.t === "morreu" || d.t === "sai") { vidaDe.delete(d.id); return; }
+      if (d.t !== "vida") return;
+      const dano = (vidaDe.get(d.id) ?? 100) - d.vida;
+      vidaDe.set(d.id, d.vida);
+      const o = redeOutros.get(d.id);
+      const rb = o ? o.rb : boneco && boneco.rb;
+      if (dano > 0 && rb && !(rb.bloqueia && dano <= 9)) rb.dor = performance.now();
+    }
+    redeWs.addEventListener("message", receberDor);
+    const ligarAntes = redeLigar;
+    redeLigar = function () { ligarAntes(); redeWs.addEventListener("message", receberDor); };
+
+    const animarAntes = animarRoblox;
+    animarRoblox = function (rb, dt, ouvintes) {
+      animarAntes(rb, dt, ouvintes);
+      const agora = performance.now();
+      const t = (agora - (rb.dor ?? -9999)) / 1000;
+      const ativo = t < TEMPO;
+
+      if (ativo && !rb.estrelas) {
+        rb.estrelas = [0, 1, 2].map(() => {
+          const s = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffe14a, fog: false, toneMapped: false, rotation: Math.PI / 4 }));
+          s.scale.set(0.35, 0.35, 1);
+          rb.raiz.add(s);
+          return s;
+        });
+      }
+      rb.estrelas?.forEach((s, i) => {
+        const a = agora / 130 + i * 2.1;
+        s.visible = ativo;
+        s.position.set(Math.cos(a) * 1.1, 5.3, Math.sin(a) * 1.1);
+      });
+
+      if (!ativo || agora - (rb.voo ?? -9999) < 1200) return;
+      const k = t < 0.08 ? t / 0.08 : 1 - (t - 0.08) / (TEMPO - 0.08);
+      const treme = Math.sin(t * 50) * 0.12 * k;
+      const J = rb.j;
+      J.corpo.rotation.x = -0.45 * k;
+      J.cintura.rotation.y = treme * 2;
+      J.ombroD.rotation.set(0.3 * k, 0, -0.9 * k + treme); J.cotoD.rotation.set(-0.7 * k, 0, 0);
+      J.ombroE.rotation.set(0.3 * k, 0, 0.9 * k + treme); J.cotoE.rotation.set(-0.7 * k, 0, 0);
+    };
+    }
   </script>
 </body>
 </html>
