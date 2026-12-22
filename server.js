@@ -46,6 +46,7 @@ function golpe(quem, idAlvo) {
   const a = quem.estado, b = alvo && alvo.estado;
   if (!a || !b || alvo === quem || a.inv || b.inv) return;
   if (quem.bloqueia) return;
+  if (Date.now() < (quem.stun || 0)) return;
   const [danoArma, espera] = ARMAS[a.s] || ARMAS.katana;
   if (Date.now() - quem.ultimo < espera * 1000 - 150) return;
   if (Math.hypot(a.x - b.x, a.z - b.z) > ALCANCE || Math.abs(a.y - b.y) > 2.5) return;
@@ -55,6 +56,11 @@ function golpe(quem, idAlvo) {
   const deFrente = (-Math.sin(b.r) * dx - Math.cos(b.r) * dz) / (Math.hypot(dx, dz) || 1) > 0.2;
   if (alvo.bloqueia && deFrente) dano = Math.round(dano * (danoArma >= 18 ? 0.5 : 0.2));
   alvo.vida -= dano;
+    if (!(alvo.bloqueia && deFrente) && Date.now() > (alvo.imune || 0)) {
+    alvo.stun = Date.now() + 400;
+    alvo.imune = Date.now() + 1400;
+    alvo.send(JSON.stringify({ t: "stun", ms: 400 }));
+  }
   if (alvo.vida <= 0) {
     alvo.vida = 100;
     alvo.estado = null;

@@ -3817,6 +3817,30 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
     document.body.appendChild(controlos);
     setInterval(() => { controlos.style.display = jaJogou && !menuAberto ? "block" : "none"; }, 200);
     }
+        // STUN: quem leva um golpe fica sem atacar por um instante
+    {
+    let stunAte = 0;
+    const stunado = () => performance.now() < stunAte;
+
+    function receberStun(ev) {
+      let d; try { d = JSON.parse(ev.data); } catch { return; }
+      if (d.t !== "stun") return;
+      stunAte = performance.now() + d.ms;
+      atacando = false;   // corta o ataque que estavas a fazer
+      renderer.domElement.dispatchEvent(new MouseEvent("mouseup", { button: 2, bubbles: true }));   // larga o bloqueio
+    }
+    redeWs.addEventListener("message", receberStun);
+    const ligarAntes = redeLigar;
+    redeLigar = function () { ligarAntes(); redeWs.addEventListener("message", receberStun); };
+
+    addEventListener("mousedown", (e) => { if (stunado() && e.button !== 1) e.stopPropagation(); }, true);
+    addEventListener("keydown", (e) => { if (stunado() && (e.code === "KeyF" || e.code === "KeyQ")) e.stopPropagation(); }, true);
+
+    (function travar() {
+      requestAnimationFrame(travar);
+      if (stunado()) { velX *= 0.8; velZ *= 0.8; }
+    })();
+    }
   </script>
 </body>
 </html>
