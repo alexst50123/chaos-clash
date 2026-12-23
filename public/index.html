@@ -4474,7 +4474,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
           elos.forEach((e, j) => { const [ex, ez] = frente(n * j / elos.length); e.position.set(ex, y + 1.3, ez); });
         });
         for (let j = 0; j < 24; j++) { const e = peca(g, "elo", 0x9aa4ad); e.rotation.set(j % 2 ? Math.PI / 2 : 0, d.r + Math.PI / 2, 0); elos.push(e); }
-        const a = new THREE.Group(); a.rotation.y = d.r; g.add(a);
+        const a = new THREE.Group(); a.rotation.order = "YXZ"; a.rotation.set(Math.PI / 2, d.r, 0); g.add(a);
         peca(a, "pau", 0x4a545e, 0, 0, 0, 0.1, 1.3, 0.1);
         peca(a, "cubo", 0x4a545e, 0, 0.35, 0, 0.8, 0.12, 0.12);
         peca(a, "arco", 0x4a545e, 0, -0.15, 0, 0.55).rotation.z = Math.PI * 1.1;
@@ -4502,7 +4502,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
         const g = anim(0.55, (k) => {
           const [ax, az] = frente(1 + k * alc);
           g.position.set(ax, y + 1.3, az);
-          r.rotation.x = -k * 30;
+          if (p === 4) r.rotation.set(0, k * 30, Math.PI / 2); else r.rotation.x = -k * 30;
           po(ax, y + 1.3, az, p === 2 ? 0xd8ffd0 : 0xff8a2a, 1, 1, 0.5, 0.15);
         });
         g.rotation.y = d.r;
@@ -4638,6 +4638,29 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
         vivos.splice(i, 1);
       }
     })();
+    }
+        // DESCRIÇÃO DAS HABILIDADES
+    {
+    const TEXTOS = [
+      [["Âncora", "8 de dano, puxa o inimigo até ti", 10], ["Onda", "8 de dano, empurra quem está à frente", 9], ["Redemoinho", "6 de dano e stun a todos à tua volta", 14]],
+      [["Bola de fogo", "14 de dano à distância", 8], ["Prisão de gelo", "deixa o inimigo lento 3 s, sem dano", 12], ["Teleporte", "saltas para a frente num instante", 10]],
+      [["Osso", "10 de dano à distância", 7], ["Mãos da cova", "stun 1 s e lentidão 3 s, sem dano", 12], ["Reerguer", "recuperas 30 de vida", 20]],
+      [["Investida", "avanças, 12 de dano e empurras", 10], ["Muralha", "durante 3 s o teu guard não parte", 16], ["Golpe santo", "8 de dano e gasta muito guard a quem bloqueia", 12]],
+      [["Machado", "atiras o machado, 12 de dano", 8], ["Grito", "stun 1 s a todos à tua volta", 14], ["Fúria", "a espada dá mais 50% de dano durante 6 s", 20]],
+      [["Garra", "12 de dano e recuperas 12 de vida", 9], ["Sombra", "apareces nas costas do inimigo", 12], ["Inferno", "15 de dano a todos à volta e empurra", 15]],
+    ];
+    const tela = document.getElementById("telaEquip"), caixa = document.createElement("div");
+    caixa.style.cssText = "color:white;font:14px sans-serif;text-align:left;max-width:520px;margin:8px auto;padding:8px 14px;background:rgba(0,0,0,.55);border-radius:10px";
+    tela.insertBefore(caixa, tela.querySelector(".eRodape"));
+    function descrever() {
+      const b = document.querySelector("#eLista .on");
+      if (!b) return;
+      caixa.innerHTML = TEXTOS[Number(b.dataset.k)]
+        .map(([nome, texto, espera], i) => "<div><b>" + (i + 1) + " · " + nome + "</b>: " + texto + " (espera " + espera + " s)</div>")
+        .join("");
+    }
+    tela.addEventListener("click", descrever);
+    document.getElementById("bEquip").addEventListener("click", descrever);
     }
   </script>
 </body>
