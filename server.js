@@ -39,6 +39,7 @@ wss.on("connection", (ws) => {
     else if (d.t === "sai") { ws.estado = null; ws.vida = 100; enviar({ t: "sai", id }, ws); }
     else if (d.t === "golpe") golpe(ws, d.alvo);
     else if (d.t === "combo") ws.combo = d.n;
+    else if (d.t === "hab") habilidade(ws, d.i);
     else if (d.t === "poder") poder(ws, d);
     else if (d.t === "acerto") acerto(ws, d);
     else if (d.t === "aviso") enviar({ t: "aviso", id }, ws);
@@ -63,6 +64,7 @@ function golpe(quem, idAlvo) {
   if (Date.now() < (quem.stun || 0)) return;
   let [danoArma, espera] = ARMAS[a.s] || ARMAS.katana;
   if (quem.critico) { quem.critico = false; quem.ultimo = 0; danoArma *= 2; }
+  if (Date.now() < (quem.furia || 0)) danoArma = Math.round(danoArma * 1.5);
   if (Date.now() - quem.ultimo < espera * 1000 - 150) return;
   if (Math.hypot(a.x - b.x, a.z - b.z) > ALCANCE || Math.abs(a.y - b.y) > 2.5) return;
   quem.ultimo = Date.now();
@@ -156,6 +158,78 @@ function acerto(quem, d) {
     enviar({ t: "morreu", id: alvo.id, por: quem.id, nomePor: a.nome, nome: b.nome });
   }
   enviar({ t: "vida", id: alvo.id, vida: alvo.vida });
+}
+// HABILIDADES: cd = espera (s), alc = alcance, ang = quão de frente (-1 = à volta), d = dano
+const HAB = {
+  0: [{ cd: 10, alc: 14, ang: 0.9, d: 8, puxa: 1 }, { cd: 9, alc: 6, ang: 0.4, d: 8, empurra: 1 }, { cd: 14, alc: 6, ang: -1, d: 6, stun: 1200 }],
+  2: [{ cd: 7, alc: 20, ang: 0.95, d: 10 }, { cd: 12, alc: 10, ang: 0.8, stun: 1000, lento: 3000 }, { cd: 20, cura: 30 }],
+  3: [{ cd: 10, alc: 8, ang: 0.8, d: 12, empurra: 1 }, { cd: 16, muralha: 3000 }, { cd: 12, alc: 4.5, ang: 0.4, d: 8, guarda: 60 }],
+  4: [{ cd: 8, alc: 16, ang: 0.92, d: 12 }, { cd: 14, alc: 6, ang: -1, stun: 1000 }, { cd: 20, furia: 6000 }],
+  5: [{ cd: 9, alc: 5, ang: 0.4, d: 12, rouba: 12 }, { cd: 12, alc: 14, ang: 0.8, costas: 1 }, { cd: 15, alc: 7, ang: -1, d: 15, empurra: 1 }],
+};
+const manda = (c, dados) => c.readyState === 1 && c.send(JSON.stringify(dados));
+
+function curar(ws, n) {
+  ws.vida = Math.min(100, ws.vida + n);
+  enviar({ t: "vida", id: ws.id, vida: ws.vida });
+}
+
+function habilidade(quem, i) {
+  const a = quem.estado, h = a && HAB[a.p] && HAB[a.p][i], agora = Date.now();
+  if (!h || a.inv || quem.bloqueia || agora < (quem.stun || 0)) return;
+  quem.hab = quem.hab || {};
+  if (agora - (quem.hab[a.p + "-" + i] || 0) < h.cd * 1000 - 300) return;
+  quem.hab[a.p + "-" + i] = agora;
+  enviar({ t: "hab", id: quem.id, p: a.p, i, x: a.x, y: a.y, z: a.z, r: a.r });
+  if (h.cura) curar(quem, h.cura);
+  if (h.furia) quem.furia = agora + h.furia;
+  if (h.muralha) {
+    const t = setInterval(() => (quem.guarda = 0), 100);
+    setTimeout(() => clearInterval(t), h.muralha);
+  }
+  if (h.alc) setTimeout(() => atingir(quem, h, a), 350);   // 350 ms para dar parry
+}
+
+function atingir(quem, h, inicio) {
+  const a = quem.estado, agora = Date.now();
+  if (!a || agora < (quem.stun || 0)) return;
+  const fx = -Math.sin(inicio.r), fz = -Math.cos(inicio.r);
+  for (const alvo of wss.clients) {
+    const b = alvo.estado;
+    if (alvo === quem || !b || b.inv) continue;
+    const dx = b.x - a.x, dz = b.z - a.z, n = Math.hypot(dx, dz) || 1;
+    if (n > h.alc || Math.abs(b.y - a.y) > 3 || (dx * fx + dz * fz) / n < h.ang) continue;
+    if (h.costas) {   // aparecer nas costas
+      manda(quem, { t: "tp", x: b.x + Math.sin(b.r) * 1.8, y: b.y, z: b.z + Math.cos(b.r) * 1.8, r: b.r });
+      break;
+    }
+    if (agora < (alvo.parryAte || 0)) { alvo.parryAte = 0; alvo.tentou = 0; enviar({ t: "parry", id: alvo.id }); continue; }
+    if (alvo.bloqueia) {
+      alvo.guarda += h.guarda || 25; alvo.levou = agora;
+      if (alvo.guarda >= 100) {
+        alvo.guarda = 0; alvo.bloqueia = false; alvo.stun = alvo.quebrado = agora + 2000;
+        manda(alvo, { t: "stun", ms: 2000 });
+        enviar({ t: "bloq", id: alvo.id, on: false });
+        enviar({ t: "quebra", id: alvo.id });
+      }
+      enviar({ t: "guarda", id: alvo.id, g: Math.round(alvo.guarda) });
+      continue;
+    }
+    const ms = h.stun || 500;
+    alvo.stun = agora + ms;
+    manda(alvo, { t: "stun", ms });
+    if (h.lento) enviar({ t: "lento", id: alvo.id, ms: h.lento });
+    if (h.puxa) { const f = -Math.min(1, Math.max(0, n - 2) / 8); manda(alvo, { t: "voar", dx: (dx / n) * f, dz: (dz / n) * f }); }
+    if (h.empurra) { manda(alvo, { t: "voar", dx: (dx / n) * 0.8, dz: (dz / n) * 0.8 }); enviar({ t: "voo", id: alvo.id }); }
+    if (h.rouba) curar(quem, h.rouba);
+    if (!h.d) continue;
+    alvo.vida -= h.d;
+    if (alvo.vida <= 0) {
+      alvo.vida = 100; alvo.guarda = 0; alvo.estado = null;
+      enviar({ t: "morreu", id: alvo.id, por: quem.id, nomePor: a.nome, nome: b.nome });
+    }
+    enviar({ t: "vida", id: alvo.id, vida: alvo.vida });
+  }
 }
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => console.log("A correr na porta " + PORT));
