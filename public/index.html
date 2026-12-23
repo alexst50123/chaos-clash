@@ -4416,6 +4416,229 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       }
     })();
     }
+        // EFEITOS DAS OUTRAS PERSONAGENS
+    {
+    const G = {
+      bola: new THREE.IcosahedronGeometry(1, 1), cubo: new THREE.BoxGeometry(1, 1, 1),
+      cone: new THREE.ConeGeometry(0.5, 1, 6), pau: new THREE.CylinderGeometry(1, 1, 1, 8),
+      tubo: new THREE.CylinderGeometry(1, 1, 1, 24, 1, true), aro: new THREE.TorusGeometry(1, 0.07, 6, 40),
+      elo: new THREE.TorusGeometry(0.16, 0.05, 6, 10), arco: new THREE.TorusGeometry(1, 0.08, 6, 24, Math.PI * 0.8),
+    };
+    const vivos = [];
+    let eu = 0;
+
+    function peca(pai, geo, cor, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx, op = 1, luz = false) {
+      const m = new THREE.Mesh(G[geo], new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: op, depthWrite: op === 1,
+        side: THREE.DoubleSide, blending: luz ? THREE.AdditiveBlending : THREE.NormalBlending }));
+      m.position.set(x, y, z); m.scale.set(sx, sy, sz); pai.add(m);
+      return m;
+    }
+    function anim(dur, passo) {
+      const g = new THREE.Group();
+      scene.add(g);
+      vivos.push({ g, passo, dur, inicio: performance.now() });
+      return g;
+    }
+    function po(x, y, z, cor, n, forca, sobe, tam = 0.2, luz = true) {
+      for (let i = 0; i < n; i++) {
+        const vx = (Math.random() - 0.5) * forca, vz = (Math.random() - 0.5) * forca, vy = Math.random() * sobe;
+        const g = anim(0.7, (k) => {
+          g.position.set(x + vx * k, y + vy * k, z + vz * k);
+          g.scale.setScalar(tam * (1 - k) + 0.01);
+        });
+        peca(g, "bola", cor, 0, 0, 0, 1, 1, 1, 0.9, luz);
+      }
+    }
+    function onda(x, y, z, cor, raio, dur = 0.5) {
+      const g = anim(dur, (k) => { g.scale.setScalar(0.3 + k * raio); m.material.opacity = 1 - k; });
+      g.position.set(x, y + 0.2, z);
+      const m = peca(g, "aro", cor, 0, 0, 0, 1, 1, 1, 0.99, true);
+      m.rotation.x = Math.PI / 2;
+    }
+
+    function efeito(d) {
+      const fx = -Math.sin(d.r), fz = -Math.cos(d.r), { x, y, z, p, i } = d;
+      const dono = () => d.id === eu ? player : redeOutros.get(d.id)?.grupo;
+      const frente = (n) => [x + fx * n, z + fz * n];
+      const seguir = (dur, passo) => {
+        const g = anim(dur, (k) => { const o = dono(); if (o) g.position.copy(o.position); passo(k); });
+        g.position.set(x, y, z);
+        return g;
+      };
+
+      if (p === 0 && i === 0) {          // âncora com corrente
+        const elos = [];
+        const g = anim(0.8, (k) => {
+          const n = 1 + Math.sin(k * Math.PI) * 13, [ax, az] = frente(n);
+          a.position.set(ax, y + 1.3, az);
+          elos.forEach((e, j) => { const [ex, ez] = frente(n * j / elos.length); e.position.set(ex, y + 1.3, ez); });
+        });
+        for (let j = 0; j < 24; j++) { const e = peca(g, "elo", 0x9aa4ad); e.rotation.set(j % 2 ? Math.PI / 2 : 0, d.r + Math.PI / 2, 0); elos.push(e); }
+        const a = new THREE.Group(); a.rotation.y = d.r; g.add(a);
+        peca(a, "pau", 0x4a545e, 0, 0, 0, 0.1, 1.3, 0.1);
+        peca(a, "cubo", 0x4a545e, 0, 0.35, 0, 0.8, 0.12, 0.12);
+        peca(a, "arco", 0x4a545e, 0, -0.15, 0, 0.55).rotation.z = Math.PI * 1.1;
+      }
+      if (p === 0 && i === 1) {          // parede de água
+        const g = anim(0.7, (k) => {
+          const [ax, az] = frente(1 + k * 5);
+          g.position.set(ax, y, az);
+          g.scale.y = Math.sin(Math.min(1, k * 1.1) * Math.PI) + 0.05;
+          if (k < 0.8) po(ax, y + 2.3 * g.scale.y, az, 0xffffff, 1, 4, 1, 0.18);
+        });
+        g.rotation.y = d.r;
+        for (let j = -4; j <= 4; j++) peca(g, "bola", j % 2 ? 0x2f8fff : 0x7fd8ff, j * 0.55, 1, Math.abs(j) * 0.2, 0.5, 1.4 + (j % 2) * 0.3, 0.35, 0.75);
+      }
+      if (p === 0 && i === 2) {          // redemoinho
+        const g = anim(1.2, (k) => {
+          g.children.forEach((c, j) => { c.rotation.z = k * (14 + j * 3); c.material.opacity = 1 - k * k; });
+          po(x + Math.cos(k * 25) * 5 * k, y + 0.2, z + Math.sin(k * 25) * 5 * k, 0x9fe8ff, 1, 2, 2);
+        });
+        g.position.set(x, y, z);
+        for (let j = 0; j < 7; j++) { const a = peca(g, "arco", j % 2 ? 0x2f8fff : 0xbfeaff, 0, 0.15 + j * 0.18, 0, 0.8 + j * 0.8, 0.8 + j * 0.8, 2, 0.99); a.rotation.x = Math.PI / 2; }
+      }
+      if ((p === 2 && i === 0) || (p === 4 && i === 0)) {          // osso ou machado a rodar
+        const alc = p === 2 ? 19 : 15;
+        const g = anim(0.55, (k) => {
+          const [ax, az] = frente(1 + k * alc);
+          g.position.set(ax, y + 1.3, az);
+          r.rotation.x = -k * 30;
+          po(ax, y + 1.3, az, p === 2 ? 0xd8ffd0 : 0xff8a2a, 1, 1, 0.5, 0.15);
+        });
+        g.rotation.y = d.r;
+        const r = new THREE.Group(); g.add(r);
+        if (p === 2) {
+          peca(r, "pau", 0xf2ead3, 0, 0, 0, 0.11, 1.1, 0.11);
+          for (const h of [-0.55, 0.55]) for (const l of [-0.13, 0.13]) peca(r, "bola", 0xf2ead3, l, h, 0, 0.16);
+        } else {
+          peca(r, "pau", 0x7a4a22, 0, 0, 0, 0.09, 1.5, 0.09);
+          for (const s of [-1, 1]) peca(r, "cone", 0xc8d0d8, 0, 0.5, s * 0.38, 0.8, 0.65, 0.15).rotation.x = -s * Math.PI / 2;
+        }
+      }
+      if (p === 2 && i === 1) {          // mãos a sair da terra
+        for (let j = 0; j < 9; j++) {
+          const n = 2 + j, lado = (j % 3 - 1) * n * 0.35, ax = x + fx * n - fz * lado, az = z + fz * n + fx * lado;
+          const g = anim(1.6, (k) => g.position.set(ax, y - 1.2 + 1.2 * Math.min(1, k * 7, (1 - k) * 5), az));
+          g.position.set(ax, y - 1.2, az); g.rotation.y = d.r;
+          peca(g, "pau", 0xd9d2b8, 0, 0.35, 0, 0.09, 0.7, 0.09);
+          peca(g, "cubo", 0xd9d2b8, 0, 0.75, 0, 0.32, 0.2, 0.12);
+          for (let q = -1.5; q <= 1.5; q++) peca(g, "cone", 0xf2ead3, q * 0.11, 1.03, 0, 0.12, 0.4, 0.12).rotation.z = -q * 0.2;
+          po(ax, y, az, 0x6b4f35, 5, 2, 1.5, 0.18, false);
+        }
+      }
+      if (p === 2 && i === 2) {          // ossos a voltar ao corpo
+        const g = seguir(1.1, (k) => g.children.forEach((c, j) => {
+          const a = j * 0.9 + k * 7, raio = 2.5 * (1 - k);
+          c.position.set(Math.cos(a) * raio, Math.min(1, k * 1.6) * (0.4 + (j % 6) * 0.3), Math.sin(a) * raio);
+          c.rotation.set(a, a, 0);
+        }));
+        for (let j = 0; j < 18; j++) peca(g, "pau", 0xf2ead3, 0, -1, 0, 0.07, 0.45, 0.07);
+        onda(x, y, z, 0x8dff9a, 2.5, 1);
+      }
+      if (p === 3 && i === 0) {          // investida com escudo de luz
+        const g = seguir(0.45, (k) => {
+          const o = dono();
+          if (o) po(o.position.x, o.position.y + 1, o.position.z, 0xffe27a, 2, 1.5, 1);
+          e.material.opacity = 0.7 * (1 - k * k);
+        });
+        const e = peca(g, "bola", 0xffe27a, fx, 1.2, fz, 1, 1.3, 0.2, 0.7, true);
+        e.rotation.y = d.r;
+      }
+      if (p === 3 && i === 1) {          // três escudos a rodar
+        const g = seguir(3, (k) => { g.rotation.y = k * 14; });
+        for (let j = 0; j < 3; j++) {
+          const s = new THREE.Group(), a = j * Math.PI * 2 / 3;
+          s.position.set(Math.sin(a) * 1.4, 1.2, Math.cos(a) * 1.4); s.rotation.y = a; g.add(s);
+          peca(s, "cubo", 0xffe27a, 0, 0.15, 0, 0.8, 0.7, 0.08, 0.7, true);
+          peca(s, "cone", 0xffe27a, 0, -0.42, 0, 1.13, 0.45, 0.11, 0.7, true).rotation.z = Math.PI;
+          peca(s, "cubo", 0xffffff, 0, 0.05, 0.07, 0.1, 0.7, 0.03);
+          peca(s, "cubo", 0xffffff, 0, 0.18, 0.07, 0.45, 0.1, 0.03);
+        }
+      }
+      if (p === 3 && i === 2) {          // espada de luz do céu
+        const [ax, az] = frente(2.8);
+        let bateu = false;
+        const g = anim(1, (k) => {
+          g.position.y = y + Math.max(0, 1 - k / 0.35) * 12;
+          if (k >= 0.35 && !bateu) { bateu = true; onda(ax, y, az, 0xffe27a, 4.5); po(ax, y + 0.2, az, 0xffe27a, 25, 8, 3); }
+        });
+        g.position.set(ax, y + 12, az); g.rotation.y = d.r;
+        peca(g, "cubo", 0xfff6c0, 0, 2.2, 0, 0.45, 3, 0.1, 0.95, true);
+        peca(g, "cone", 0xfff6c0, 0, 0.35, 0, 0.64, 0.7, 0.14, 0.95, true).rotation.z = Math.PI;
+        peca(g, "cubo", 0xffc830, 0, 3.8, 0, 1.4, 0.2, 0.25);
+        peca(g, "pau", 0xffc830, 0, 4.3, 0, 0.12, 0.8, 0.12);
+      }
+      if (p === 4 && i === 1) {          // grito: onda de choque
+        for (let j = 0; j < 3; j++) setTimeout(() => onda(x, y + j * 0.6, z, j ? 0xffb060 : 0xffffff, 6), j * 110);
+        po(x, y + 0.2, z, 0x8a6a48, 30, 11, 2.5, 0.3, false);
+      }
+      if (p === 4 && i === 2) {          // fúria: aura vermelha
+        const g = seguir(6, (k) => {
+          const o = dono();
+          if (o && Math.random() < 0.5) po(o.position.x, o.position.y + 0.2, o.position.z, 0xff2a10, 1, 1.6, 3, 0.2);
+          a.scale.set(0.9 + Math.sin(k * 90) * 0.1, 0.1, 0.9 + Math.sin(k * 90) * 0.1);
+        });
+        const a = peca(g, "tubo", 0xff2a10, 0, 0.1, 0, 1, 0.1, 1, 0.5, true);
+        onda(x, y, z, 0xff2a10, 3);
+      }
+      if (p === 5 && i === 0) {          // garras
+        const g = anim(0.35, (k) => g.children.forEach((c) => { c.rotation.z = 1.6 - k * 2.2; c.material.opacity = 1 - k; }));
+        const [ax, az] = frente(1.8);
+        g.position.set(ax, y + 1.3, az); g.rotation.y = d.r;
+        for (let j = -1; j <= 1; j++) peca(g, "arco", 0xd040ff, j * 0.25, j * 0.3, 0, 1.3, 1.3, 1, 0.99, true);
+      }
+      if (p === 5 && i === 1) {          // fumo negro à saída e à chegada
+        const fumo = (a) => { po(a.x, a.y + 1, a.z, 0x150820, 30, 3, 1.5, 0.55, false); po(a.x, a.y + 1, a.z, 0xb020ff, 10, 3, 2); };
+        fumo(d);
+        setTimeout(() => { const o = dono(); if (o) fumo(o.position); }, 550);
+      }
+      if (p === 5 && i === 2) {          // colunas de fogo
+        for (let j = 0; j < 8; j++) {
+          const a = j * Math.PI / 4, ax = x + Math.cos(a) * 4.5, az = z + Math.sin(a) * 4.5;
+          const g = anim(1.1, (k) => {
+            g.scale.y = Math.min(1, k * 4, (1 - k) * 3) + 0.01;
+            g.rotation.y = k * 12;
+            if (Math.random() < 0.3) po(ax, y + 1, az, 0xff7a1a, 1, 2, 3);
+          });
+          g.position.set(ax, y, az);
+          peca(g, "tubo", 0xd92b0b, 0, 2, 0, 0.7, 4, 0.7, 0.55, true);
+          peca(g, "cone", 0xffb020, 0, 1.7, 0, 0.8, 3.4, 0.8, 0.85, true);
+        }
+        onda(x, y, z, 0xb020ff, 7);
+      }
+    }
+
+    // esconde as bolas e aros antigos destes poderes
+    const CORES = [0x2f8fff, 0xd8ffd0, 0xffe27a, 0xff8a2a, 0xb020ff];
+    const juntar = scene.add.bind(scene);
+    scene.add = function (...o) {
+      juntar(...o);
+      const m = o[0];
+      if (m.isMesh && m.material.opacity === 0.6 && CORES.includes(m.material.color.getHex())) m.visible = false;
+      return this;
+    };
+
+    function receber(ev) {
+      let d; try { d = JSON.parse(ev.data); } catch { return; }
+      if (d.t === "ola") eu = d.id;
+      if (d.t === "hab") efeito(d);
+    }
+    redeWs.addEventListener("message", receber);
+    const ligarAntes = redeLigar;
+    redeLigar = function () { ligarAntes(); redeWs.addEventListener("message", receber); };
+
+    (function passar() {
+      requestAnimationFrame(passar);
+      const agora = performance.now();
+      for (let i = vivos.length - 1; i >= 0; i--) {
+        const v = vivos[i], k = (agora - v.inicio) / (v.dur * 1000);
+        if (k < 1) { v.passo(Math.max(0, k)); continue; }
+        scene.remove(v.g);
+        v.g.traverse((c) => c.material && c.material.dispose());
+        vivos.splice(i, 1);
+      }
+    })();
+    }
   </script>
 </body>
 </html>
