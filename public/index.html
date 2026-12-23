@@ -4276,6 +4276,146 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       }).join("   ·   ");
     })();
     }
+        // EFEITOS DO MAGO
+    {
+    const particulas = [], tiros = [], cristais = [];
+    const bolinha = new THREE.IcosahedronGeometry(1, 0), bico = new THREE.ConeGeometry(0.3, 1, 5), aro = new THREE.TorusGeometry(1, 0.1, 8, 40);
+    let geloAte = 0;
+    const tinta = (cor, op = 1, soma = true) => new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: op, depthWrite: false,
+      blending: soma ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide });
+
+    function faisca(pos, cor, tam, vida, forca, sobe, soma = true) {
+      const m = new THREE.Mesh(bolinha, tinta(cor, 1, soma));
+      m.position.copy(pos);
+      scene.add(m);
+      const v = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(forca);
+      particulas.push({ m, v, tam, vida, total: vida, sobe });
+    }
+    function explodir(pos, fogo) {
+      for (let i = 0; i < 40; i++) faisca(pos, fogo ? [0xffdd44, 0xff7a1a, 0xd92b0b][i % 3] : [0xffffff, 0x9fe8ff, 0x3aa0ff][i % 3], 0.25, 0.6, 11, fogo ? 3 : -5);
+      if (fogo) for (let i = 0; i < 10; i++) faisca(pos, 0x333333, 0.45, 1, 3, 2.5, false);
+    }
+    function enfeitar(bola, fogo) {
+      const g = new THREE.Group();
+      if (fogo) {
+        const nucleo = new THREE.Mesh(bolinha, tinta(0xfff2a0)); nucleo.scale.setScalar(0.35);
+        const chama = new THREE.Mesh(bolinha, tinta(0xff3b00, 0.6)); chama.scale.setScalar(0.75);
+        g.add(nucleo, chama);
+      } else {
+        for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+          const c = new THREE.Mesh(bico, tinta(0xbff0ff, 0.9, false));
+          c.position.set(x * 0.6, y * 0.6, z * 0.6);
+          c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(x, y, z));
+          g.add(c);
+        }
+      }
+      bola.add(g);
+      tiros.push({ bola, g, fogo });
+    }
+    function prisao(alvo, ms) {
+      const g = new THREE.Group();
+      for (let i = 0; i < 9; i++) {
+        const c = new THREE.Mesh(bico, tinta(i % 2 ? 0x9fe8ff : 0xdff8ff, 0.75, false)), a = i / 9 * Math.PI * 2, h = 1.1 + Math.random();
+        c.scale.set(1, h, 1);
+        c.position.set(Math.cos(a) * 0.85, h / 2, Math.sin(a) * 0.85);
+        c.rotation.set(Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25);
+        g.add(c);
+      }
+      alvo.add(g);
+      cristais.push({ g, inicio: performance.now(), fim: performance.now() + ms });
+    }
+    function portal(pos) {
+      const g = new THREE.Group();
+      const fora = new THREE.Mesh(aro, tinta(0xb060ff)), dentro = new THREE.Mesh(aro, tinta(0xff8aff));
+      dentro.scale.setScalar(0.6);
+      g.add(fora, dentro);
+      g.position.set(pos.x, pos.y + 1.2, pos.z);
+      g.rotation.y = player.rotation.y;
+      scene.add(g);
+      cristais.push({ g, inicio: performance.now(), fim: performance.now() + 700, portal: true });
+      for (let i = 0; i < 20; i++) faisca(g.position, 0xb060ff, 0.18, 0.7, 6, 1);
+    }
+
+    // apanha as esferas dos poderes quando o jogo as cria
+    const juntarCena = scene.add.bind(scene);
+    scene.add = function (...o) {
+      juntarCena(...o);
+      const m = o[0];
+      if (m.isMesh && m.geometry.parameters && m.geometry.parameters.radius === 0.45) {
+        const cor = m.material.color.getHex();
+        if (cor === 0xff6a1a || cor === 0x7fd8ff) enfeitar(m, cor === 0xff6a1a);
+      }
+      return this;
+    };
+    const juntarJogador = player.add.bind(player);
+    player.add = function (...o) {
+      juntarJogador(...o);
+      const m = o[0];
+      if (m.isMesh && m.material.color && m.material.color.getHex() === 0xb060ff) {
+        portal(player.position);
+        setTimeout(() => portal(player.position), 160);
+      }
+      return this;
+    };
+
+    let eu = 0;
+    function receberGelo(ev) {
+      let d; try { d = JSON.parse(ev.data); } catch { return; }
+      if (d.t === "ola") eu = d.id;
+      if (d.t === "lento" && performance.now() < geloAte) {
+        const o = redeOutros.get(d.id);
+        const alvo = d.id === eu ? player : o && o.grupo;
+        if (alvo) prisao(alvo, d.ms);
+      }
+    }
+    redeWs.addEventListener("message", receberGelo);
+    const ligarAntes = redeLigar;
+    redeLigar = function () { ligarAntes(); redeWs.addEventListener("message", receberGelo); };
+
+    let antes = performance.now();
+    (function animar() {
+      requestAnimationFrame(animar);
+      const agora = performance.now(), dt = Math.min((agora - antes) / 1000, 0.05); antes = agora;
+      for (let i = tiros.length - 1; i >= 0; i--) {
+        const t = tiros[i];
+        if (!t.bola.parent) {
+          explodir(t.bola.position, t.fogo);
+          if (!t.fogo) geloAte = agora + 1500;
+          t.g.children.forEach((c) => c.material.dispose());
+          tiros.splice(i, 1);
+          continue;
+        }
+        t.g.rotation.x += dt * 9; t.g.rotation.y += dt * 7;
+        if (t.fogo) {
+          faisca(t.bola.position, Math.random() < 0.5 ? 0xff9a1a : 0xe0300a, 0.3, 0.35, 2, 2);
+          faisca(t.bola.position, 0xffd23a, 0.12, 0.5, 4, 1);
+        } else faisca(t.bola.position, 0x9fe8ff, 0.14, 0.45, 2, -1);
+      }
+      for (let i = particulas.length - 1; i >= 0; i--) {
+        const p = particulas[i];
+        p.vida -= dt;
+        if (p.vida <= 0) { scene.remove(p.m); p.m.material.dispose(); particulas.splice(i, 1); continue; }
+        p.m.position.addScaledVector(p.v, dt);
+        p.m.position.y += p.sobe * dt;
+        p.m.scale.setScalar(p.tam * (p.vida / p.total));
+        p.m.material.opacity = p.vida / p.total;
+      }
+      for (let i = cristais.length - 1; i >= 0; i--) {
+        const c = cristais[i], k = (agora - c.inicio) / 150;
+        if (agora > c.fim) {
+          if (!c.portal) for (let j = 0; j < 14; j++) faisca(c.g.getWorldPosition(new THREE.Vector3()), 0xbff0ff, 0.2, 0.5, 8, -4);
+          c.g.parent && c.g.parent.remove(c.g);
+          c.g.children.forEach((x) => x.material.dispose());
+          cristais.splice(i, 1);
+          continue;
+        }
+        if (c.portal) {
+          c.g.scale.setScalar(Math.max(0.01, Math.min(1, k, (c.fim - agora) / 200) * 1.3));
+          c.g.children[0].rotation.z += dt * 6; c.g.children[1].rotation.z -= dt * 9;
+        } else c.g.scale.y = Math.min(1, k);
+      }
+    })();
+    }
   </script>
 </body>
 </html>
