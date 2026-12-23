@@ -4164,8 +4164,8 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
         const p = player.position;
         disparar(i + 1, p.x, p.y, p.z, yaw, true);
         mandar({ t: "poder", n: i + 1 });
-      }
-    });
+            }
+    }, true);
 
     function receberPoder(ev) {
       let d; try { d = JSON.parse(ev.data); } catch { return; }
