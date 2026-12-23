@@ -39,6 +39,8 @@ wss.on("connection", (ws) => {
     else if (d.t === "sai") { ws.estado = null; ws.vida = 100; enviar({ t: "sai", id }, ws); }
     else if (d.t === "golpe") golpe(ws, d.alvo);
     else if (d.t === "combo") ws.combo = d.n;
+    else if (d.t === "aviso") enviar({ t: "aviso", id }, ws);
+    else if (d.t === "critico") { if (Date.now() - (ws.ultimoCrit || 0) > 7500) { ws.ultimoCrit = Date.now(); ws.critico = true; } }
     else if (d.t === "parry") {
       const agora = Date.now();
       if (agora < (ws.quebrado || 0) || agora - (ws.tentou || 0) < RECARGA_PARRY) return;
@@ -57,7 +59,8 @@ function golpe(quem, idAlvo) {
   if (!a || !b || alvo === quem || a.inv || b.inv) return;
   if (quem.bloqueia) return;
   if (Date.now() < (quem.stun || 0)) return;
-  const [danoArma, espera] = ARMAS[a.s] || ARMAS.katana;
+  let [danoArma, espera] = ARMAS[a.s] || ARMAS.katana;
+  if (quem.critico) { quem.critico = false; quem.ultimo = 0; danoArma *= 2; }
   if (Date.now() - quem.ultimo < espera * 1000 - 150) return;
   if (Math.hypot(a.x - b.x, a.z - b.z) > ALCANCE || Math.abs(a.y - b.y) > 2.5) return;
   quem.ultimo = Date.now();

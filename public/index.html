@@ -4047,6 +4047,81 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       }
     })();
     }
+        // CRÍTICO na tecla R
+    {
+    let pronto = 0, aCarregar = false;
+    const painel = document.createElement("div");
+    painel.style.cssText = "position:fixed;left:50%;bottom:120px;transform:translateX(-50%);color:white;font:bold 14px sans-serif;text-shadow:0 0 4px black;z-index:5";
+    document.body.appendChild(painel);
+    const enviarRede = (m) => { if (redeWs.readyState === 1) redeWs.send(JSON.stringify(m)); };
+
+    addEventListener("keydown", (e) => {
+      const agora = performance.now();
+      const rb = boneco && boneco.rb;
+      if (e.code !== "KeyR" || e.repeat || menuAberto || !jaJogou || !rb) return;
+      if (agora < pronto || atacando || rb.bloqueia || agora < (player.userData.parado || 0)) return;
+      pronto = agora + 8000;
+      aCarregar = true;
+      rb.crit = agora;
+      player.rotation.y = yaw;
+      enviarRede({ t: "aviso" });
+      setTimeout(() => {
+        aCarregar = false;
+        if (performance.now() < (player.userData.parado || 0)) { rb.crit = -9999; return; }   // levaste um golpe
+        const fx = -Math.sin(player.rotation.y), fz = -Math.cos(player.rotation.y);
+        for (const [id, o] of redeOutros) {
+          const dx = o.grupo.position.x - player.position.x, dz = o.grupo.position.z - player.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 3.6 && (dx * fx + dz * fz) / (dist || 1) > 0.3) {
+            enviarRede({ t: "critico" });
+            enviarRede({ t: "golpe", alvo: id });
+            break;
+          }
+        }
+      }, 700);
+    });
+    // enquanto carregas o crítico não há ataques normais
+    addEventListener("mousedown", (e) => { if (aCarregar && e.button === 0) e.stopPropagation(); }, true);
+
+    function receberAviso(ev) {
+      let d; try { d = JSON.parse(ev.data); } catch { return; }
+      const o = d.t === "aviso" && redeOutros.get(d.id);
+      if (o) o.rb.crit = performance.now();
+    }
+    redeWs.addEventListener("message", receberAviso);
+    const ligarAntes = redeLigar;
+    redeLigar = function () { ligarAntes(); redeWs.addEventListener("message", receberAviso); };
+
+    const animarAntes = animarRoblox;
+    animarRoblox = function (rb, dt, ouvintes) {
+      animarAntes(rb, dt, ouvintes);
+      const t = (performance.now() - (rb.crit ?? -9999)) / 1000;
+      if (!rb.alerta) {
+        rb.alerta = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xff2020, fog: false, toneMapped: false, rotation: Math.PI / 4 }));
+        rb.alerta.position.y = 5.6;
+        rb.raiz.add(rb.alerta);
+      }
+      rb.alerta.visible = t < 0.7;
+      rb.alerta.scale.setScalar(0.5 + 0.2 * Math.sin(t * 30));
+      if (t > 1.05) return;
+      const suave = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+      const sobe = suave(t / 0.45), desce = suave((t - 0.68) / 0.1), sai = 1 - suave((t - 0.9) / 0.15);
+      const J = rb.j;
+      const ir = (junta, eixo, alvo) => { junta.rotation[eixo] += (alvo - junta.rotation[eixo]) * sai; };
+      ir(J.ombroD, "x", -2.9 * sobe + 2.3 * desce); ir(J.ombroD, "z", -0.2);
+      ir(J.ombroE, "x", -2.7 * sobe + 2.1 * desce); ir(J.ombroE, "z", 0.35);
+      ir(J.cotoD, "x", -0.5); ir(J.cotoE, "x", -0.6);
+      ir(J.corpo, "x", -0.3 * sobe + 0.85 * desce);
+      ir(J.ancaE, "x", -0.6 * desce); ir(J.joelhoE, "x", 0.7 * desce); ir(J.ancaD, "x", 0.35 * desce);
+    };
+
+    (function mostrar() {
+      requestAnimationFrame(mostrar);
+      const falta = (pronto - performance.now()) / 1000;
+      painel.style.display = jaJogou && !menuAberto ? "block" : "none";
+      painel.textContent = falta > 0 ? "Crítico " + falta.toFixed(1) + " s" : "Crítico pronto (R)";
+    })();
+    }
   </script>
 </body>
 </html>
