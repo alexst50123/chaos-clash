@@ -39,6 +39,8 @@ wss.on("connection", (ws) => {
     else if (d.t === "sai") { ws.estado = null; ws.vida = 100; enviar({ t: "sai", id }, ws); }
     else if (d.t === "golpe") golpe(ws, d.alvo);
     else if (d.t === "combo") ws.combo = d.n;
+    else if (d.t === "poder") poder(ws, d);
+    else if (d.t === "acerto") acerto(ws, d);
     else if (d.t === "aviso") enviar({ t: "aviso", id }, ws);
     else if (d.t === "critico") { if (Date.now() - (ws.ultimoCrit || 0) > 7500) { ws.ultimoCrit = Date.now(); ws.critico = true; } }
     else if (d.t === "parry") {
@@ -119,6 +121,41 @@ function golpe(quem, idAlvo) {
   }
   enviar({ t: "vida", id: alvo.id, vida: alvo.vida });
 }
+// PODERES: n -> espera em ms (Mago: 1 fogo, 2 gelo)
+const ESPERAS = { 1: 8000, 2: 12000 };
 
+function poder(quem, d) {
+  const a = quem.estado, agora = Date.now();
+  if (!a || a.inv || a.p !== 1 || !ESPERAS[d.n] || quem.bloqueia || agora < (quem.stun || 0)) return;
+  quem.usos = quem.usos || {};
+  if (agora - (quem.usos[d.n] || 0) < ESPERAS[d.n] - 300) return;
+  quem.usos[d.n] = agora;
+  quem.tiro = { n: d.n, ate: agora + 3000 };
+  enviar({ t: "projetil", n: d.n, x: a.x, y: a.y, z: a.z, r: a.r }, quem);
+}
+
+function acerto(quem, d) {
+  const alvo = [...wss.clients].find((c) => c.id === d.alvo);
+  const a = quem.estado, b = alvo && alvo.estado, tiro = quem.tiro, agora = Date.now();
+  if (!a || !b || alvo === quem || b.inv || !tiro || tiro.n !== d.n || agora > tiro.ate) return;
+  quem.tiro = null;
+  if (agora < (alvo.parryAte || 0)) {
+    alvo.parryAte = 0; alvo.tentou = 0;
+    return enviar({ t: "parry", id: alvo.id });
+  }
+  if (alvo.bloqueia) {
+    alvo.guarda = Math.min(95, alvo.guarda + 30); alvo.levou = agora;
+    return enviar({ t: "guarda", id: alvo.id, g: Math.round(alvo.guarda) });
+  }
+  if (d.n === 2) return enviar({ t: "lento", id: alvo.id, ms: 3000 });
+  alvo.vida -= 14;
+  alvo.stun = agora + 400;
+  alvo.send(JSON.stringify({ t: "stun", ms: 400 }));
+  if (alvo.vida <= 0) {
+    alvo.vida = 100; alvo.guarda = 0; alvo.estado = null;
+    enviar({ t: "morreu", id: alvo.id, por: quem.id, nomePor: a.nome, nome: b.nome });
+  }
+  enviar({ t: "vida", id: alvo.id, vida: alvo.vida });
+}
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => console.log("A correr na porta " + PORT));

@@ -4122,6 +4122,94 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       painel.textContent = falta > 0 ? "Crítico " + falta.toFixed(1) + " s" : "Crítico pronto (R)";
     })();
     }
+        // PODERES DO MAGO: 1 bola de fogo · 2 prisão de gelo · 3 teleporte
+    {
+    const MAGO = 1, ESPERA = [8000, 12000, 10000], pronto = [0, 0, 0];
+    const tiros = [];
+    let meu = 0, lentoAte = 0, saltoAte = 0, sx = 0, sz = 0;
+    const mandar = (m) => { if (redeWs.readyState === 1) redeWs.send(JSON.stringify(m)); };
+
+    const painel = document.createElement("div");
+    painel.style.cssText = "position:fixed;left:50%;bottom:142px;transform:translateX(-50%);white-space:nowrap;color:white;font:bold 13px sans-serif;text-shadow:0 0 4px black;z-index:5";
+    document.body.appendChild(painel);
+
+    function bola(cor, raio, opacidade) {
+      return new THREE.Mesh(new THREE.SphereGeometry(raio, 12, 10),
+        new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: opacidade, depthWrite: false }));
+    }
+    function brilho(pai, cor, raio, ms, y) {
+      const b = bola(cor, raio, 0.4);
+      b.position.y = y; pai.add(b);
+      setTimeout(() => { pai.remove(b); b.geometry.dispose(); b.material.dispose(); }, ms);
+    }
+    function disparar(n, x, y, z, r, meuTiro) {
+      const m = bola(n === 1 ? 0xff6a1a : 0x7fd8ff, 0.45, 0.95);
+      m.position.set(x - Math.sin(r), y + 1.3, z - Math.cos(r));
+      scene.add(m);
+      tiros.push({ m, n, meuTiro, vx: -Math.sin(r) * 22, vz: -Math.cos(r) * 22, vida: 1.3 });
+    }
+
+    addEventListener("keydown", (e) => {
+      const i = ["Digit1", "Digit2", "Digit3"].indexOf(e.code), agora = performance.now();
+      const rb = boneco && boneco.rb;
+      if (i < 0 || e.repeat || menuAberto || !jaJogou || !rb || personagemMostrado !== MAGO) return;
+      if (agora < pronto[i] || rb.bloqueia || agora < (player.userData.parado || 0) || player.userData.invulneravel) return;
+      pronto[i] = agora + ESPERA[i];
+      player.rotation.y = yaw;
+      if (i === 2) {
+        sx = -Math.sin(yaw) * 60; sz = -Math.cos(yaw) * 60;
+        saltoAte = agora + 130;
+        brilho(player, 0xb060ff, 1.2, 250, 1.2);
+      } else {
+        const p = player.position;
+        disparar(i + 1, p.x, p.y, p.z, yaw, true);
+        mandar({ t: "poder", n: i + 1 });
+      }
+    });
+
+    function receberPoder(ev) {
+      let d; try { d = JSON.parse(ev.data); } catch { return; }
+      if (d.t === "ola") meu = d.id;
+      if (d.t === "projetil") disparar(d.n, d.x, d.y, d.z, d.r, false);
+      if (d.t === "lento") {
+        const o = redeOutros.get(d.id);
+        if (d.id === meu) lentoAte = performance.now() + d.ms;
+        brilho(o ? o.grupo : player, 0x7fd8ff, 1.3, d.ms, 1.1);
+      }
+    }
+    redeWs.addEventListener("message", receberPoder);
+    const ligarAntes = redeLigar;
+    redeLigar = function () { ligarAntes(); redeWs.addEventListener("message", receberPoder); };
+
+    let antes = performance.now();
+    (function mexer(agora) {
+      requestAnimationFrame(mexer);
+      const dt = Math.max(0, Math.min((agora - antes) / 1000, 0.05)); antes = agora;
+      if (performance.now() < saltoAte) { velX = sx; velZ = sz; }
+      else if (saltoAte) { velX = 0; velZ = 0; saltoAte = 0; }
+      if (performance.now() < lentoAte) { velX *= 0.88; velZ *= 0.88; }
+
+      for (let i = tiros.length - 1; i >= 0; i--) {
+        const t = tiros[i], p = t.m.position;
+        t.vida -= dt; p.x += t.vx * dt; p.z += t.vz * dt;
+        const alvos = [player.position, ...[...redeOutros.values()].map((o) => o.grupo.position)];
+        for (const [id, o] of redeOutros) {
+          const q = o.grupo.position;
+          if (t.meuTiro && t.vida > 0 && Math.hypot(p.x - q.x, p.z - q.z) < 1.2 && Math.abs(p.y - q.y - 1.3) < 1.8) {
+            mandar({ t: "acerto", alvo: id, n: t.n });
+            t.vida = 0;
+          }
+        }
+        if (!t.meuTiro && t.vida < 1.25 && alvos.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 0.9)) t.vida = 0;
+        if (t.vida <= 0) { scene.remove(t.m); t.m.geometry.dispose(); t.m.material.dispose(); tiros.splice(i, 1); }
+      }
+
+      painel.style.display = jaJogou && !menuAberto && personagemMostrado === MAGO ? "block" : "none";
+      painel.textContent = ["1 Fogo", "2 Gelo", "3 Teleporte"]
+        .map((n, i) => n + (pronto[i] > performance.now() ? " (" + Math.ceil((pronto[i] - performance.now()) / 1000) + ")" : ""))
+        .join("   ·   ");
+    })(antes);
+    }
   </script>
 </body>
 </html>
