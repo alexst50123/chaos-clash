@@ -11,7 +11,7 @@ let proximoId = 1;
 
 const ALCANCE = 4;
 const JANELA_PARRY = 300;   // ms em que o parry apanha o golpe
-const RECARGA_PARRY = 700;  // ms entre tentativas de parry
+const RECARGA_PARRY = 1200;  // ms entre tentativas de parry
 // arma: [dano, segundos entre golpes]
 const ARMAS = {
   adaga: [6, 0.4], rapieira: [8, 0.5], sangue: [8, 0.5], gladio: [9, 0.55], trovao: [9, 0.55],
@@ -66,15 +66,21 @@ function golpe(quem, idAlvo) {
   const deFrente = (-Math.sin(b.r) * dx - Math.cos(b.r) * dz) / (Math.hypot(dx, dz) || 1) > 0.2;
 
   // PARRY: quem atacou é que fica atordoado
+    // PARRY (como no Deepwoken): pequeno desequilíbrio e dá para responder com parry
   if (agora < (alvo.parryAte || 0)) {
     alvo.parryAte = 0; alvo.tentou = 0; alvo.stun = 0; quem.combo = 0;
-    quem.stun = agora + 1000;
-    quem.send(JSON.stringify({ t: "stun", ms: 1000 }));
+    quem.stun = agora + 350;
+    quem.send(JSON.stringify({ t: "stun", ms: 350 }));
     alvo.send(JSON.stringify({ t: "stun", ms: 0 }));
+    // quem levou parry gasta guard, quem deu parry recupera
+    const atual = (c) => Math.max(0, c.guarda - Math.max(0, agora - (c.levou || 0) - 2000) * 0.025);
+    quem.guarda = Math.min(95, atual(quem) + 20); quem.levou = agora;
+    alvo.guarda = Math.max(0, atual(alvo) - 20); alvo.levou = agora;
+    enviar({ t: "guarda", id: quem.id, g: Math.round(quem.guarda) });
+    enviar({ t: "guarda", id: alvo.id, g: Math.round(alvo.guarda) });
     enviar({ t: "parry", id: alvo.id });
     return;
   }
-
   // BLOQUEIO: enche a guarda, não tira vida
   if (alvo.bloqueia && deFrente) {
     const parado = agora - (alvo.levou || 0);

@@ -4002,7 +4002,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
     // F: tentar parry (funciona mesmo atordoado)
     addEventListener("keydown", (e) => {
       if (e.code !== "KeyF" || e.repeat || menuAberto || !jaJogou) return;
-      if (performance.now() - ultimoParry < 700) return;
+      if (performance.now() - ultimoParry < 1200) return;
       ultimoParry = performance.now();
       if (redeWs.readyState === 1) redeWs.send(JSON.stringify({ t: "parry" }));
       const rb = boneco && boneco.rb;
@@ -4023,7 +4023,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       }
       if (d.t === "guarda") guardas.set(d.id, { g: d.g, t: performance.now() });
       if (d.t === "morreu" || d.t === "sai") guardas.delete(d.id);
-      if (d.t === "parry") { tinir(1800); if (d.id === meu) gritar("PARRY!"); else if (parado()) gritar("LEVASTE PARRY!"); }
+      if (d.t === "parry") { tinir(1800); if (d.id === meu) { gritar("PARRY!"); ultimoParry = 0; } else if (parado()) gritar("LEVASTE PARRY!"); }
       if (d.t === "quebra") { tinir(220); if (d.id === meu) gritar("BLOCK BREAK!"); }
     }
     redeWs.addEventListener("message", receberParry);
