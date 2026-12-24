@@ -39,7 +39,7 @@ wss.on("connection", (ws) => {
     else if (d.t === "sai") { ws.estado = null; ws.vida = 100; enviar({ t: "sai", id }, ws); }
     else if (d.t === "golpe") golpe(ws, d.alvo);
     else if (d.t === "combo") ws.combo = d.n;
-    else if (d.t === "hab") habilidade(ws, d.i);
+    else if (d.t === "hab") { if (ws.estado && Number.isFinite(d.r)) ws.estado.r = d.r; habilidade(ws, d.i); }
     else if (d.t === "poder") poder(ws, d);
     else if (d.t === "acerto") acerto(ws, d);
     else if (d.t === "aviso") enviar({ t: "aviso", id }, ws);
@@ -162,10 +162,10 @@ function acerto(quem, d) {
 // HABILIDADES: cd = espera (s), alc = alcance, ang = quão de frente (-1 = à volta), d = dano
 const HAB = {
   0: [{ cd: 10, alc: 14, ang: 0.9, d: 8, puxa: 1 }, { cd: 9, alc: 6, ang: 0.4, d: 8, empurra: 1 }, { cd: 14, alc: 6, ang: -1, d: 6, stun: 1200 }],
-  2: [{ cd: 7, alc: 20, ang: 0.95, d: 10 }, { cd: 12, alc: 10, ang: 0.8, stun: 1000, lento: 3000 }, { cd: 20, cura: 30 }],
+  2: [{ cd: 7, alc: 20, ang: 0.95, d: 10 }, { cd: 12, alc: 11, maos: 1, preso: 3000 }, { cd: 20, cura: 30 }],
   3: [{ cd: 10, alc: 8, ang: 0.8, d: 12, empurra: 1 }, { cd: 16, muralha: 3000 }, { cd: 12, alc: 4.5, ang: 0.4, d: 8, guarda: 60 }],
   4: [{ cd: 8, alc: 16, ang: 0.92, d: 12 }, { cd: 14, alc: 6, ang: -1, stun: 1000 }, { cd: 20, furia: 6000 }],
-  5: [{ cd: 9, alc: 5, ang: 0.4, d: 12, rouba: 12 }, { cd: 12, alc: 14, ang: 0.8, costas: 1 }, { cd: 15, alc: 7, ang: -1, d: 15, empurra: 1 }],
+  5: [{ cd: 9, alc: 5, ang: 0.4, d: 12, rouba: 12, atraso: 50 }, { cd: 12, alc: 14, ang: 0.8, costas: 1 }, { cd: 15, alc: 7, ang: -1, d: 15, empurra: 1 }],
 };
 const manda = (c, dados) => c.readyState === 1 && c.send(JSON.stringify(dados));
 
@@ -187,7 +187,7 @@ function habilidade(quem, i) {
     const t = setInterval(() => (quem.guarda = 0), 100);
     setTimeout(() => clearInterval(t), h.muralha);
   }
-  if (h.alc) setTimeout(() => atingir(quem, h, a), 350);   // 350 ms para dar parry
+  if (h.alc) setTimeout(() => atingir(quem, h, a), h.atraso || 350);   // 350 ms para dar parry
 }
 
 function atingir(quem, h, inicio) {
@@ -198,7 +198,11 @@ function atingir(quem, h, inicio) {
     const b = alvo.estado;
     if (alvo === quem || !b || b.inv) continue;
     const dx = b.x - a.x, dz = b.z - a.z, n = Math.hypot(dx, dz) || 1;
-    if (n > h.alc || Math.abs(b.y - a.y) > 3 || (dx * fx + dz * fz) / n < h.ang) continue;
+        if (Math.abs(b.y - a.y) > 3) continue;
+    if (h.maos) {   // retângulo igual ao desenho das mãos
+      const mx = b.x - inicio.x, mz = b.z - inicio.z, frente = mx * fx + mz * fz;
+      if (frente < 0 || frente > h.alc || Math.abs(mx * fz - mz * fx) > 1.5 + frente * 0.25) continue;
+    } else if (n > h.alc || (dx * fx + dz * fz) / n < h.ang) continue;
     if (h.costas) {   // aparecer nas costas
       manda(quem, { t: "tp", x: b.x + Math.sin(b.r) * 1.8, y: b.y, z: b.z + Math.cos(b.r) * 1.8, r: b.r });
       break;
@@ -215,6 +219,7 @@ function atingir(quem, h, inicio) {
       enviar({ t: "guarda", id: alvo.id, g: Math.round(alvo.guarda) });
       continue;
     }
+    if (h.preso) { manda(alvo, { t: "preso", ms: h.preso }); continue; }
     const ms = h.stun || 500;
     alvo.stun = agora + ms;
     manda(alvo, { t: "stun", ms });

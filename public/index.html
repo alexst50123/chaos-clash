@@ -2849,7 +2849,7 @@
         }
 
         if (!onGround) { alvoVX *= 0.85; alvoVZ *= 0.85; }
-        if (performance.now() < (player.userData.parado || 0)) { alvoVX = 0; alvoVZ = 0; }
+        if (performance.now() < (player.userData.parado || 0) || performance.now() < (player.userData.preso || 0)) { alvoVX = 0; alvoVZ = 0; }
 
         // aceleração suave
         const acel = 1 - Math.exp(-12 * dt);
@@ -4233,7 +4233,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       if (agora < (pronto[p + "-" + i] || 0) || rb.bloqueia || agora < (player.userData.parado || 0) || player.userData.invulneravel) return;
       pronto[p + "-" + i] = agora + ESPERA[p][i] * 1000;
       player.rotation.y = yaw;
-      if (redeWs.readyState === 1) redeWs.send(JSON.stringify({ t: "hab", i }));
+      if (redeWs.readyState === 1) redeWs.send(JSON.stringify({ t: "hab", i, r: yaw }));
       if (p === 3 && i === 0) { ix = -Math.sin(yaw) * 32; iz = -Math.cos(yaw) * 32; ate = agora + 220; }
     }, true);
 
@@ -4592,15 +4592,17 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
         fumo(d);
         setTimeout(() => { const o = dono(); if (o) fumo(o.position); }, 550);
       }
-      if (p === 5 && i === 2) {          // colunas de fogo
-        for (let j = 0; j < 8; j++) {
-          const a = j * Math.PI / 4, ax = x + Math.cos(a) * 4.5, az = z + Math.sin(a) * 4.5;
+            if (p === 5 && i === 2) {          // colunas de fogo que fecham o círculo
+        for (let j = 0; j < 10; j++) {
+          const a = j * Math.PI / 5;
           const g = anim(1.1, (k) => {
-            g.scale.y = Math.min(1, k * 4, (1 - k) * 3) + 0.01;
+            const o = dono(), c = o ? o.position : d, raio = 7 - 6 * Math.min(1, k / 0.75);
+            g.position.set(c.x + Math.cos(a) * raio, c.y, c.z + Math.sin(a) * raio);
+            g.scale.y = Math.min(1, k * 5, (1 - k) * 4) + 0.01;
             g.rotation.y = k * 12;
-            if (Math.random() < 0.3) po(ax, y + 1, az, 0xff7a1a, 1, 2, 3);
+            if (Math.random() < 0.3) po(g.position.x, c.y + 1, g.position.z, 0xff7a1a, 1, 2, 3);
           });
-          g.position.set(ax, y, az);
+          g.position.set(x + Math.cos(a) * 7, y, z + Math.sin(a) * 7);
           peca(g, "tubo", 0xd92b0b, 0, 2, 0, 0.7, 4, 0.7, 0.55, true);
           peca(g, "cone", 0xffb020, 0, 1.7, 0, 0.8, 3.4, 0.8, 0.85, true);
         }
@@ -4644,7 +4646,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
     const TEXTOS = [
       [["Âncora", "8 de dano, puxa o inimigo até ti", 10], ["Onda", "8 de dano, empurra quem está à frente", 9], ["Redemoinho", "6 de dano e stun a todos à tua volta", 14]],
       [["Bola de fogo", "14 de dano à distância", 8], ["Prisão de gelo", "deixa o inimigo lento 3 s, sem dano", 12], ["Teleporte", "saltas para a frente num instante", 10]],
-      [["Osso", "10 de dano à distância", 7], ["Mãos da cova", "stun 1 s e lentidão 3 s, sem dano", 12], ["Reerguer", "recuperas 30 de vida", 20]],
+      [["Osso", "10 de dano à distância", 7], ["Mãos da cova", "prende o inimigo 3 s (pode atacar), sem dano", 12], ["Reerguer", "recuperas 30 de vida", 20]],
       [["Investida", "avanças, 12 de dano e empurras", 10], ["Muralha", "durante 3 s o teu guard não parte", 16], ["Golpe santo", "8 de dano e gasta muito guard a quem bloqueia", 12]],
       [["Machado", "atiras o machado, 12 de dano", 8], ["Grito", "stun 1 s a todos à tua volta", 14], ["Fúria", "a espada dá mais 50% de dano durante 6 s", 20]],
       [["Garra", "12 de dano e recuperas 12 de vida", 9], ["Sombra", "apareces nas costas do inimigo", 12], ["Inferno", "15 de dano a todos à volta e empurra", 15]],
@@ -4661,6 +4663,22 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
     }
     tela.addEventListener("click", descrever);
     document.getElementById("bEquip").addEventListener("click", descrever);
+    }
+        // PRESO PELAS MÃOS
+    {
+    const preso = () => performance.now() < (player.userData.preso || 0);
+    function receberPreso(ev) {
+      let d; try { d = JSON.parse(ev.data); } catch { return; }
+      if (d.t === "preso") { player.userData.preso = performance.now() + d.ms; keys.Space = false; }
+    }
+    redeWs.addEventListener("message", receberPreso);
+    const ligarAntes = redeLigar;
+    redeLigar = function () { ligarAntes(); redeWs.addEventListener("message", receberPreso); };
+    addEventListener("keydown", (e) => { if (preso() && (e.code === "Space" || e.code === "KeyQ")) e.stopPropagation(); }, true);
+    (function segurar() {
+      requestAnimationFrame(segurar);
+      if (preso()) { velX = 0; velZ = 0; }
+    })();
     }
   </script>
 </body>
