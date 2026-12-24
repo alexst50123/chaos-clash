@@ -4279,6 +4279,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       if (d.t === "ola") meu = d.id;
       if (d.t === "hab") efeito(d);
       if (d.t === "tp") { player.position.set(d.x, d.y, d.z); player.rotation.y = d.r; yaw = d.r; }
+      if (d.t === "evasive" && d.id === meu) pronto.evasive = performance.now() + 20000;
     }
     redeWs.addEventListener("message", receberHab);
     const ligarAntes = redeLigar;
@@ -4290,10 +4291,11 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       if (agora < ate) { velX = ix; velZ = iz; }
       painel.style.display = jaJogou && !menuAberto && NOMES[p] ? "block" : "none";
       if (!NOMES[p]) return;
+            const faltaE = Math.ceil(((pronto.evasive || 0) - agora) / 1000);
       painel.textContent = NOMES[p].map((n, i) => {
         const falta = (pronto[p + "-" + i] || 0) - agora;
         return (i + 1) + " " + n + (falta > 0 ? " (" + Math.ceil(falta / 1000) + ")" : "");
-      }).join("   ·   ");
+      }).join("   ·   ") + "   ·   E Evasive" + (faltaE > 0 ? " (" + faltaE + ")" : "");
     })();
     }
         // EFEITOS DO MAGO
