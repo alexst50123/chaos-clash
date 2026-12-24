@@ -3568,7 +3568,10 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
           efeitos.push({ s, vx: 0, vy: 0, vz: 0, g: 0, vida: 0.18 });
         }
       }
-      if (d.t !== "vida" && d.t !== "morreu") return;
+      if (d.t === "evasive" && jaJogou) {
+        const o = redeOutros.get(d.id);
+        for (let j = 0; j < 4; j++) faiscas(o ? o.grupo.position : player.position, j % 2 ? 0xffffff : 0x66ccff);
+      }
       const outro = redeOutros.get(d.id);
       const tinha = vidaAnterior.get(d.id) ?? 100;
       const dano = d.t === "morreu" ? tinha : tinha - d.vida;
@@ -4772,6 +4775,11 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       }
     })();
     }
+        // EVASIVE (tecla E)
+    addEventListener("keydown", (e) => {
+      if (e.code !== "KeyE" || e.repeat || menuAberto || !jaJogou) return;
+      if (performance.now() < (player.userData.parado || 0) && redeWs.readyState === 1) redeWs.send(JSON.stringify({ t: "evasive" }));
+    });
   </script>
 </body>
 </html>

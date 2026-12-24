@@ -50,17 +50,25 @@ wss.on("connection", (ws) => {
       ws.tentou = agora;
       ws.parryAte = agora + JANELA_PARRY;
     }
+    else if (d.t === "evasive") evasive(ws);
     else if (d.t === "bloq") { ws.bloqueia = !!d.on; enviar({ t: "bloq", id, on: ws.bloqueia }, ws); }
   });
   ws.on("close", () => enviar({ t: "sai", id }, ws));
   ws.on("error", () => {});
 });
 
+function evasive(ws) {
+  const agora = Date.now();
+  if (agora >= (ws.stun || 0) || agora < (ws.quebrado || 0) || agora - (ws.usouEvasive || 0) < 20000) return;
+  ws.usouEvasive = agora; ws.stun = 0; ws.escapou = agora + 800;
+  ws.send(JSON.stringify({ t: "stun", ms: 0 }));
+  enviar({ t: "evasive", id: ws.id });
+}
 function golpe(quem, idAlvo) {
   const alvo = [...wss.clients].find((c) => c.id === idAlvo);
   const a = quem.estado, b = alvo && alvo.estado;
   if (!a || !b || alvo === quem || a.inv || b.inv) return;
-  if (quem.bloqueia) return;
+  if (quem.bloqueia || Date.now() < (alvo.escapou || 0)) return;
   if (Date.now() < (quem.stun || 0)) return;
   let [danoArma, espera] = ARMAS[a.s] || ARMAS.katana;
   if (quem.critico) { quem.critico = false; quem.ultimo = 0; danoArma *= 2; }
@@ -74,17 +82,8 @@ function golpe(quem, idAlvo) {
 
   // PARRY: quem atacou é que fica atordoado
     // PARRY (como no Deepwoken): pequeno desequilíbrio e dá para responder com parry
-  if (agora < (alvo.parryAte || 0)) {
-    alvo.parryAte = 0; alvo.tentou = 0; alvo.stun = 0; quem.combo = 0;
-    quem.stun = agora + 350;
-    quem.send(JSON.stringify({ t: "stun", ms: 350 }));
-    alvo.send(JSON.stringify({ t: "stun", ms: 0 }));
-    // quem levou parry gasta guard, quem deu parry recupera
-    const atual = (c) => Math.max(0, c.guarda - Math.max(0, agora - (c.levou || 0) - 2000) * 0.025);
-    quem.guarda = Math.min(95, atual(quem) + 20); quem.levou = agora;
-    alvo.guarda = Math.max(0, atual(alvo) - 20); alvo.levou = agora;
-        enviar({ t: "guarda", id: quem.id, g: Math.round(quem.guarda), p: 1 });
-    enviar({ t: "guarda", id: alvo.id, g: Math.round(alvo.guarda), p: 1 });
+    if (agora < (alvo.parryAte || 0)) {
+    alvo.parryAte = 0; alvo.tentou = 0;
     enviar({ t: "parry", id: alvo.id });
     return;
   }
@@ -139,7 +138,7 @@ function poder(quem, d) {
 function acerto(quem, d) {
   const alvo = [...wss.clients].find((c) => c.id === d.alvo);
   const a = quem.estado, b = alvo && alvo.estado, tiro = quem.tiro, agora = Date.now();
-  if (!a || !b || alvo === quem || b.inv || !tiro || tiro.n !== d.n || agora > tiro.ate) return;
+  if (!a || !b || alvo === quem || b.inv || agora < (alvo.escapou || 0) || !tiro || tiro.n !== d.n || agora > tiro.ate) return;
   quem.tiro = null;
   if (agora < (alvo.parryAte || 0)) {
     alvo.parryAte = 0; alvo.tentou = 0;
@@ -215,7 +214,7 @@ function atingir(quem, h, inicio, t, feitos) {
   if (!a || (!feitos && agora < (quem.stun || 0))) return;
   for (const alvo of wss.clients) {
     const b = alvo.estado;
-    if (alvo === quem || !b || b.inv || (feitos && feitos.has(alvo))) continue;
+    if (alvo === quem || !b || b.inv || agora < (alvo.escapou || 0) || (feitos && feitos.has(alvo))) continue;
     if (!acerta(h, inicio, a, b, t)) continue;
     if (feitos) feitos.add(alvo);
     const dx = b.x - a.x, dz = b.z - a.z, n = Math.hypot(dx, dz) || 1;
