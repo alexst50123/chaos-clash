@@ -14,7 +14,7 @@ const JANELA_PARRY = 300;   // ms em que o parry apanha o golpe
 const RECARGA_PARRY = 1200;  // ms entre tentativas de parry
 // arma: [dano, segundos entre golpes]
 const ARMAS = {
-  adaga: [6, 0.4], rapieira: [8, 0.5], sangue: [8, 0.5], gladio: [9, 0.55], trovao: [9, 0.55],
+  adaga: [6, 0.4], manoplas: [5, 0.35], rapieira: [8, 0.5], sangue: [8, 0.5], gladio: [9, 0.55], trovao: [9, 0.55],
   katana: [10, 0.65], sombra: [10, 0.65], sabre: [10, 0.65], veneno: [10, 0.65],
   cimitarra: [11, 0.7], espada: [13, 0.8], gelo: [13, 0.8], claymore: [18, 1.15], fogo: [18, 1.15],
 };
