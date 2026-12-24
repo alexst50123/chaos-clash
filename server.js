@@ -167,6 +167,7 @@ const HAB = {
   4: [{ cd: 8, alc: 16, tiro: 0.55, larg: 1.5, d: 12 }, { cd: 14, alc: 6, raio: 6.3, stun: 600, atraso: 250 }, { cd: 20, furia: 4000 }],
   5: [{ cd: 9, alc: 4, centro: 1.8, raio: 2.3, d: 12, rouba: 12, atraso: 50 }, { cd: 12, alc: 14, ang: 0.7, costas: 1 }, { cd: 15, alc: 7, raio: 7, d: 15, empurra: 1 }],
   6: [{ cd: 7, alc: 22, tiro: 0.4, larg: 1.2, d: 8 }, { cd: 11, alc: 16, tiro: 0.4, larg: 1.2, d: 4 }, { cd: 15, alc: 12, centro: 9, raio: 3.5, d: 10, atraso: 600 }],
+  7: [{ cd: 9, alc: 12, centro: 8, raio: 2.2, d: 9, atraso: 400 }, { cd: 18, totem: 5 }, { cd: 15, alc: 6, raio: 6, d: 5, stun: 600, atraso: 250 }],
 };
 const manda = (c, dados) => c.readyState === 1 && c.send(JSON.stringify(dados));
 
@@ -185,6 +186,15 @@ function habilidade(quem, i) {
   if (h.cura) curar(quem, h.cura);
   if (h.furia) quem.furia = agora + h.furia;
   if (h.muralha) quem.muralha = agora + h.muralha;   // metade do dano
+    if (h.totem) {   // choque a cada segundo, no sítio onde o totem ficou
+    let vezes = 0;
+    const choque = { centro: 0.01, raio: 5, d: 2, stun: 1, guarda: 5 };
+    const relogio = setInterval(() => {
+      atingir(quem, choque, a, 0, new Set());
+      if (++vezes >= h.totem) clearInterval(relogio);
+    }, 1000);
+    return;
+  }
   if (!h.alc) return;
   const duracao = h.tiro || h.segue;
   if (!duracao) return setTimeout(() => atingir(quem, h, a), h.atraso || 350);

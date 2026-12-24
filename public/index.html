@@ -1036,6 +1036,7 @@
       { nome: "Viking", roblox: "viking" },
       { nome: "Demónio", roblox: "demonio" },
       { nome: "Arqueiro", roblox: "arqueiro" },
+      { nome: "Xamã", roblox: "xama" },
     ];
 
     // >>> Se o ficheiro de animações tiver outro nome, escreve aqui o nome exato <<<
@@ -1801,6 +1802,12 @@
         calcas: 0x4a3a28, sapatos: 0x5a3a22, sola: 0x2a1c10, luvas: 0x6b4a2b,
         cinto: 0x3a2a1c, bandoleira: 0x6b4a2b, bolsas: 0x6b4a2b, capa: 0x1f4a26, rosto: "serio",
         cabelo: { tipo: "longo", cor: 0x8a4b22 }, chapeu: null,
+      },
+      xama: {
+        pele: 0xc98f66, camisa: 0x1f4f7a, mangas: "curtas", punho: 0x66aaff,
+        calcas: 0x3a2f4a, largas: true, bainha: 0x66aaff, sapatos: 0x5a3a22, sola: 0x2a1c10,
+        faixa: { cor: 0x66aaff, larga: false }, pingente: 0x66aaff, mantoCurto: 0x16324f,
+        barba: 0xf2f2f2, rosto: "serio", cabelo: { tipo: "juba", cor: 0xf2f2f2 }, chapeu: null,
       },
       demonio: {
         roupa: "demonio",
@@ -4240,14 +4247,14 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
     }
         // HABILIDADES das outras personagens (teclas 1, 2, 3)
     {
-        const NOMES = { 0: ["Âncora", "Onda", "Redemoinho"], 2: ["Osso", "Mãos da cova", "Reerguer"],
+      const NOMES = { 0: ["Âncora", "Onda", "Redemoinho"], 2: ["Osso", "Mãos da cova", "Reerguer"],
       3: ["Investida", "Muralha", "Golpe santo"], 4: ["Machado", "Grito", "Fúria"], 5: ["Garra", "Sombra", "Inferno"],
-      6: ["Flecha", "Salto atrás", "Chuva de flechas"] };
-    const ESPERA = { 0: [10, 9, 14], 2: [7, 12, 20], 3: [10, 16, 12], 4: [8, 14, 20], 5: [9, 12, 15], 6: [7, 11, 15] };
-    const COR = { 0: 0x2f8fff, 2: 0xd8ffd0, 3: 0xffe27a, 4: 0xff8a2a, 5: 0xb020ff, 6: 0x7dff5a };
+      6: ["Flecha", "Salto atrás", "Chuva de flechas"], 7: ["Raio", "Totem", "Tempestade"] };
+    const ESPERA = { 0: [10, 9, 14], 2: [7, 12, 20], 3: [10, 16, 12], 4: [8, 14, 20], 5: [9, 12, 15], 6: [7, 11, 15], 7: [9, 18, 15] };
+    const COR = { 0: 0x2f8fff, 2: 0xd8ffd0, 3: 0xffe27a, 4: 0xff8a2a, 5: 0xb020ff, 6: 0x7dff5a, 7: 0x66aaff };
     // forma do efeito: tiro, anel, frente ou aura
     const FORMA = { 0: ["tiro", "frente", "anel"], 2: ["tiro", "tiro", "aura"], 3: ["frente", "aura", "frente"],
-      4: ["tiro", "anel", "aura"], 5: ["frente", "aura", "anel"], 6: ["tiro", "tiro", "anel"] };
+      4: ["tiro", "anel", "aura"], 5: ["frente", "aura", "anel"], 6: ["tiro", "tiro", "anel"], 7: ["anel", "anel", "anel"] };
     const pronto = {};
     let meu = 0, ate = 0, ix = 0, iz = 0;
 
@@ -4644,6 +4651,45 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
           }
         }
       }
+            if (p === 7) {          // trovões
+        const trovao = (cx, cz, atraso) => {
+          const g = anim(atraso + 0.25, (k) => { g.visible = k * (atraso + 0.25) >= atraso; });
+          g.visible = false;
+          let ax = cx, ay = y + 12, az = cz;
+          for (let j = 1; j <= 6; j++) {
+            const bx = j === 6 ? cx : cx + (Math.random() - 0.5) * 1.6, by = y + 12 - j * 2, bz = j === 6 ? cz : cz + (Math.random() - 0.5) * 1.6;
+            const dir = new THREE.Vector3(bx - ax, by - ay, bz - az), alt = dir.length();
+            peca(g, "pau", j % 2 ? 0xffffff : 0x66aaff, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, 0.14, alt, 0.14, 0.95, true)
+              .quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+            ax = bx; ay = by; az = bz;
+          }
+          setTimeout(() => po(cx, y + 0.3, cz, 0x66aaff, 12, 4, 2), atraso * 1000);
+        };
+        if (i === 0) {
+          const [cx, cz] = frente(8);
+          onda(cx, y, cz, 0x66aaff, 2.2, 0.4);
+          trovao(cx, cz, 0.4);
+        }
+        if (i === 1) {
+          let feitos = 0;
+          const g = anim(5.1, (k) => {
+            const t = k * 5.1;
+            topo.rotation.y = t * 4;
+            if (Math.floor(t) > feitos && feitos < 5) { feitos++; onda(x, y, z, 0x66aaff, 5, 0.4); po(x, y + 2, z, 0xffffff, 8, 4, 1.5); }
+          });
+          g.position.set(x, y, z);
+          peca(g, "pau", 0x7a4a22, 0, 0.8, 0, 0.3, 1.6, 0.3);
+          peca(g, "cubo", 0x1f4f7a, 0, 1.2, 0, 0.9, 0.3, 0.3);
+          const topo = peca(g, "cubo", 0x66aaff, 0, 1.95, 0, 0.45);
+        }
+        if (i === 2) {
+          onda(x, y, z, 0x66aaff, 6, 0.6);
+          for (let j = 0; j < 8; j++) {
+            const a = j * Math.PI / 4, r = 2.5 + Math.random() * 3;
+            trovao(x + Math.cos(a) * r, z + Math.sin(a) * r, 0.15 + Math.random() * 0.25);
+          }
+        }
+      }
       if (p === 5 && i === 0) {          // garras
         const g = anim(0.35, (k) => g.children.forEach((c) => { c.rotation.z = 1.6 - k * 2.2; c.material.opacity = 1 - k; }));
         const [ax, az] = frente(1.8);
@@ -4674,7 +4720,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
     }
 
     // esconde as bolas e aros antigos destes poderes
-        const CORES = [0x2f8fff, 0xd8ffd0, 0xffe27a, 0xff8a2a, 0xb020ff, 0x7dff5a];
+    const CORES = [0x2f8fff, 0xd8ffd0, 0xffe27a, 0xff8a2a, 0xb020ff, 0x7dff5a, 0x66aaff];
     const juntar = scene.add.bind(scene);
     scene.add = function (...o) {
       juntar(...o);
@@ -4714,6 +4760,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       [["Machado", "atiras o machado, 12 de dano", 8], ["Grito", "stun 0,6 s a todos à tua volta", 14], ["Fúria", "a espada dá mais 25% de dano durante 4 s", 20]],
       [["Garra", "12 de dano e recuperas 12 de vida", 9], ["Sombra", "apareces nas costas do inimigo", 12], ["Inferno", "15 de dano a todos à volta e empurra", 15]],
       [["Flecha", "8 de dano à distância", 7], ["Salto atrás", "recuas e disparas uma flecha de 4 de dano", 11], ["Chuva de flechas", "10 de dano numa zona à tua frente", 15]],
+      [["Raio", "9 de dano num ponto à tua frente", 9], ["Totem", "fica 5 s no chão e dá choques de 2 de dano por segundo", 18], ["Tempestade", "5 de dano e stun a todos à tua volta", 15]],
     ];
     const tela = document.getElementById("telaEquip"), caixa = document.createElement("div");
     caixa.style.cssText = "color:white;font:14px sans-serif;text-align:left;max-width:520px;margin:8px auto;padding:8px 14px;background:rgba(0,0,0,.55);border-radius:10px";
