@@ -168,6 +168,7 @@ const HAB = {
   5: [{ cd: 9, alc: 4, centro: 1.8, raio: 2.3, d: 12, rouba: 12, atraso: 50 }, { cd: 12, alc: 14, ang: 0.7, costas: 1 }, { cd: 15, alc: 7, raio: 7, d: 15, empurra: 1 }],
   6: [{ cd: 7, alc: 22, tiro: 0.4, larg: 1.2, d: 8 }, { cd: 11, alc: 16, tiro: 0.4, larg: 1.2, d: 4 }, { cd: 15, alc: 12, centro: 9, raio: 3.5, d: 10, atraso: 600 }],
   7: [{ cd: 9, alc: 12, centro: 8, raio: 2.2, d: 9, atraso: 400 }, { cd: 18, totem: 5 }, { cd: 15, alc: 6, raio: 6, d: 5, stun: 600, atraso: 250 }],
+  8: [{ cd: 9, alc: 4, centro: 1.8, raio: 2.2, d: 7, empurra: 1, atraso: 150 }, { cd: 12, alc: 8, raio: 3, d: 8, atraso: 650 }, { cd: 20, medita: 3 }],
 };
 const manda = (c, dados) => c.readyState === 1 && c.send(JSON.stringify(dados));
 
@@ -192,6 +193,16 @@ function habilidade(quem, i) {
     const relogio = setInterval(() => {
       atingir(quem, choque, a, 0, new Set());
       if (++vezes >= h.totem) clearInterval(relogio);
+    }, 1000);
+    return;
+  }
+    if (h.medita) {   // cura 8 por segundo; pára se levares um golpe ou se andares
+    let vezes = 0, vida = quem.vida;
+    const relogio = setInterval(() => {
+      const e = quem.estado;
+      if (!e || e.p !== 8 || quem.vida < vida || Date.now() < (quem.stun || 0) || Math.hypot(e.x - a.x, e.z - a.z) > 1) return clearInterval(relogio);
+      curar(quem, 8); vida = quem.vida;
+      if (++vezes >= h.medita) clearInterval(relogio);
     }, 1000);
     return;
   }

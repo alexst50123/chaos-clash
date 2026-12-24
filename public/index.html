@@ -1037,6 +1037,7 @@
       { nome: "Demónio", roblox: "demonio" },
       { nome: "Arqueiro", roblox: "arqueiro" },
       { nome: "Xamã", roblox: "xama" },
+      { nome: "Monge", roblox: "monge" },
     ];
 
     // >>> Se o ficheiro de animações tiver outro nome, escreve aqui o nome exato <<<
@@ -1808,6 +1809,11 @@
         calcas: 0x3a2f4a, largas: true, bainha: 0x66aaff, sapatos: 0x5a3a22, sola: 0x2a1c10,
         faixa: { cor: 0x66aaff, larga: false }, pingente: 0x66aaff, mantoCurto: 0x16324f,
         barba: 0xf2f2f2, rosto: "serio", cabelo: { tipo: "juba", cor: 0xf2f2f2 }, chapeu: null,
+      },
+        monge: {
+        pele: 0xd9a47a, camisa: 0xe8862a, mangas: "nenhuma", calcas: 0x8a3a1a, largas: true, bainha: 0xf2c14a,
+        sapatos: 0x5a3a22, sola: 0x2a1c10, faixa: { cor: 0x7a1f1f, larga: false }, pingente: 0x7a4a22,
+        bracadeiras: 0x7a1f1f, rosto: "serio", cabelo: null, chapeu: null,
       },
       demonio: {
         roupa: "demonio",
@@ -4247,14 +4253,14 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
     }
         // HABILIDADES das outras personagens (teclas 1, 2, 3)
     {
-      const NOMES = { 0: ["Âncora", "Onda", "Redemoinho"], 2: ["Osso", "Mãos da cova", "Reerguer"],
+          const NOMES = { 0: ["Âncora", "Onda", "Redemoinho"], 2: ["Osso", "Mãos da cova", "Reerguer"],
       3: ["Investida", "Muralha", "Golpe santo"], 4: ["Machado", "Grito", "Fúria"], 5: ["Garra", "Sombra", "Inferno"],
-      6: ["Flecha", "Salto atrás", "Chuva de flechas"], 7: ["Raio", "Totem", "Tempestade"] };
-    const ESPERA = { 0: [10, 9, 14], 2: [7, 12, 20], 3: [10, 16, 12], 4: [8, 14, 20], 5: [9, 12, 15], 6: [7, 11, 15], 7: [9, 18, 15] };
-    const COR = { 0: 0x2f8fff, 2: 0xd8ffd0, 3: 0xffe27a, 4: 0xff8a2a, 5: 0xb020ff, 6: 0x7dff5a, 7: 0x66aaff };
+      6: ["Flecha", "Salto atrás", "Chuva de flechas"], 7: ["Raio", "Totem", "Tempestade"], 8: ["Palmada", "Salto", "Meditação"] };
+    const ESPERA = { 0: [10, 9, 14], 2: [7, 12, 20], 3: [10, 16, 12], 4: [8, 14, 20], 5: [9, 12, 15], 6: [7, 11, 15], 7: [9, 18, 15], 8: [9, 12, 20] };
+    const COR = { 0: 0x2f8fff, 2: 0xd8ffd0, 3: 0xffe27a, 4: 0xff8a2a, 5: 0xb020ff, 6: 0x7dff5a, 7: 0x66aaff, 8: 0xffb347 };
     // forma do efeito: tiro, anel, frente ou aura
     const FORMA = { 0: ["tiro", "frente", "anel"], 2: ["tiro", "tiro", "aura"], 3: ["frente", "aura", "frente"],
-      4: ["tiro", "anel", "aura"], 5: ["frente", "aura", "anel"], 6: ["tiro", "tiro", "anel"], 7: ["anel", "anel", "anel"] };
+      4: ["tiro", "anel", "aura"], 5: ["frente", "aura", "anel"], 6: ["tiro", "tiro", "anel"], 7: ["anel", "anel", "anel"], 8: ["frente", "anel", "aura"] };
     const pronto = {};
     let meu = 0, ate = 0, ix = 0, iz = 0;
 
@@ -4272,6 +4278,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       if (redeWs.readyState === 1) redeWs.send(JSON.stringify({ t: "hab", i, r: yaw }));
       if (p === 3 && i === 0) { ix = -Math.sin(yaw) * 32; iz = -Math.cos(yaw) * 32; ate = agora + 220; }
       if (p === 6 && i === 1) { ix = Math.sin(yaw) * 26; iz = Math.cos(yaw) * 26; ate = agora + 220; }
+      if (p === 8 && i === 1) { ix = -Math.sin(yaw) * 13; iz = -Math.cos(yaw) * 13; ate = agora + 650; vy = 9; onGround = false; }
     }, true);
 
     function efeito(d) {
@@ -4690,6 +4697,37 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
           }
         }
       }
+            if (p === 8) {          // monge
+        if (i === 0) {
+          const g = anim(0.35, (k) => {
+            const [ax, az] = frente(1 + k * 3);
+            g.position.set(ax, y + 1.4, az);
+            g.scale.setScalar(0.6 + k);
+            g.children.forEach((c) => { c.material.opacity = 1 - k; });
+          });
+          g.position.set(x, y + 1.4, z); g.rotation.y = d.r;
+          peca(g, "cubo", 0xffb347, 0, 0, 0, 0.8, 0.8, 0.2, 0.9, true);
+          for (let j = 0; j < 4; j++) peca(g, "cubo", 0xffb347, (j - 1.5) * 0.21, 0.66, 0, 0.16, 0.45, 0.2, 0.9, true);
+          peca(g, "cubo", 0xffb347, 0.55, 0.05, 0, 0.2, 0.5, 0.2, 0.9, true).rotation.z = -0.7;
+        }
+        if (i === 1) setTimeout(() => {
+          const o = dono(); if (!o) return;
+          const q = o.position;
+          onda(q.x, q.y, q.z, 0xffb347, 3, 0.45);
+          po(q.x, q.y + 0.2, q.z, 0x8a6b45, 20, 6, 1.5, 0.3, false);
+        }, 650);
+        if (i === 2) {
+          const g = seguir(3, (k) => {
+            const o = dono();
+            if (o && Math.hypot(o.position.x - x, o.position.z - z) > 1) g.visible = false;
+            aro1.position.y = (k * 3) % 1 * 2.6;
+            aro2.position.y = (k * 3 + 0.5) % 1 * 2.6;
+            if (g.visible && o && Math.random() < 0.2) po(o.position.x, o.position.y + 0.5, o.position.z, 0x8dff9a, 1, 1.5, 2.5, 0.15);
+          });
+          const aro1 = peca(g, "aro", 0xffb347, 0, 0, 0, 1.1, 1.1, 1.1, 0.8, true), aro2 = peca(g, "aro", 0x8dff9a, 0, 0, 0, 1.1, 1.1, 1.1, 0.8, true);
+          aro1.rotation.x = aro2.rotation.x = Math.PI / 2;
+        }
+      }
       if (p === 5 && i === 0) {          // garras
         const g = anim(0.35, (k) => g.children.forEach((c) => { c.rotation.z = 1.6 - k * 2.2; c.material.opacity = 1 - k; }));
         const [ax, az] = frente(1.8);
@@ -4720,7 +4758,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
     }
 
     // esconde as bolas e aros antigos destes poderes
-    const CORES = [0x2f8fff, 0xd8ffd0, 0xffe27a, 0xff8a2a, 0xb020ff, 0x7dff5a, 0x66aaff];
+        const CORES = [0x2f8fff, 0xd8ffd0, 0xffe27a, 0xff8a2a, 0xb020ff, 0x7dff5a, 0x66aaff, 0xffb347];
     const juntar = scene.add.bind(scene);
     scene.add = function (...o) {
       juntar(...o);
@@ -4761,6 +4799,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       [["Garra", "12 de dano e recuperas 12 de vida", 9], ["Sombra", "apareces nas costas do inimigo", 12], ["Inferno", "15 de dano a todos à volta e empurra", 15]],
       [["Flecha", "8 de dano à distância", 7], ["Salto atrás", "recuas e disparas uma flecha de 4 de dano", 11], ["Chuva de flechas", "10 de dano numa zona à tua frente", 15]],
       [["Raio", "9 de dano num ponto à tua frente", 9], ["Totem", "fica 5 s no chão e dá choques de 2 de dano por segundo", 18], ["Tempestade", "5 de dano e stun a todos à tua volta", 15]],
+      [["Palmada", "7 de dano e empurra", 9], ["Salto", "saltas para a frente, 8 de dano ao cair", 12], ["Meditação", "recuperas 24 de vida em 3 s, parado; um golpe interrompe", 20]],
     ];
     const tela = document.getElementById("telaEquip"), caixa = document.createElement("div");
     caixa.style.cssText = "color:white;font:14px sans-serif;text-align:left;max-width:520px;margin:8px auto;padding:8px 14px;background:rgba(0,0,0,.55);border-radius:10px";
