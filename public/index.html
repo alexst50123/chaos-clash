@@ -1035,6 +1035,7 @@
       { nome: "Cavaleiro", roblox: "cavaleiro" },
       { nome: "Viking", roblox: "viking" },
       { nome: "Demónio", roblox: "demonio" },
+      { nome: "Arqueiro", roblox: "arqueiro" },
     ];
 
     // >>> Se o ficheiro de animações tiver outro nome, escreve aqui o nome exato <<<
@@ -1794,6 +1795,12 @@
         barbaViking: 0xd9a441, tranças: true, bandagens: true,
         cabelo: { tipo: "longo", cor: 0xd9a441 },
         chapeu: { tipo: "viking", cor: 0x8d939c },
+      },
+      arqueiro: {
+        pele: 0xf0cfb4, camisa: 0x2f6b34, mangas: "longas", punho: 0x6b4a2b,
+        calcas: 0x4a3a28, sapatos: 0x5a3a22, sola: 0x2a1c10, luvas: 0x6b4a2b,
+        cinto: 0x3a2a1c, bandoleira: 0x6b4a2b, bolsas: 0x6b4a2b, capa: 0x1f4a26, rosto: "serio",
+        cabelo: { tipo: "longo", cor: 0x8a4b22 }, chapeu: null,
       },
       demonio: {
         roupa: "demonio",
@@ -4233,13 +4240,14 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
     }
         // HABILIDADES das outras personagens (teclas 1, 2, 3)
     {
-    const NOMES = { 0: ["Âncora", "Onda", "Redemoinho"], 2: ["Osso", "Mãos da cova", "Reerguer"],
-      3: ["Investida", "Muralha", "Golpe santo"], 4: ["Machado", "Grito", "Fúria"], 5: ["Garra", "Sombra", "Inferno"] };
-    const ESPERA = { 0: [10, 9, 14], 2: [7, 12, 20], 3: [10, 16, 12], 4: [8, 14, 20], 5: [9, 12, 15] };
-    const COR = { 0: 0x2f8fff, 2: 0xd8ffd0, 3: 0xffe27a, 4: 0xff8a2a, 5: 0xb020ff };
+        const NOMES = { 0: ["Âncora", "Onda", "Redemoinho"], 2: ["Osso", "Mãos da cova", "Reerguer"],
+      3: ["Investida", "Muralha", "Golpe santo"], 4: ["Machado", "Grito", "Fúria"], 5: ["Garra", "Sombra", "Inferno"],
+      6: ["Flecha", "Salto atrás", "Chuva de flechas"] };
+    const ESPERA = { 0: [10, 9, 14], 2: [7, 12, 20], 3: [10, 16, 12], 4: [8, 14, 20], 5: [9, 12, 15], 6: [7, 11, 15] };
+    const COR = { 0: 0x2f8fff, 2: 0xd8ffd0, 3: 0xffe27a, 4: 0xff8a2a, 5: 0xb020ff, 6: 0x7dff5a };
     // forma do efeito: tiro, anel, frente ou aura
     const FORMA = { 0: ["tiro", "frente", "anel"], 2: ["tiro", "tiro", "aura"], 3: ["frente", "aura", "frente"],
-      4: ["tiro", "anel", "aura"], 5: ["frente", "aura", "anel"] };
+      4: ["tiro", "anel", "aura"], 5: ["frente", "aura", "anel"], 6: ["tiro", "tiro", "anel"] };
     const pronto = {};
     let meu = 0, ate = 0, ix = 0, iz = 0;
 
@@ -4256,6 +4264,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       player.rotation.y = yaw;
       if (redeWs.readyState === 1) redeWs.send(JSON.stringify({ t: "hab", i, r: yaw }));
       if (p === 3 && i === 0) { ix = -Math.sin(yaw) * 32; iz = -Math.cos(yaw) * 32; ate = agora + 220; }
+      if (p === 6 && i === 1) { ix = Math.sin(yaw) * 26; iz = Math.cos(yaw) * 26; ate = agora + 220; }
     }, true);
 
     function efeito(d) {
@@ -4604,6 +4613,37 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
         const a = peca(g, "tubo", 0xff2a10, 0, 0.1, 0, 1, 0.1, 1, 0.5, true);
         onda(x, y, z, 0xff2a10, 3);
       }
+            if (p === 6) {          // flechas
+        const flecha = (g) => {
+          peca(g, "pau", 0x8a5a2b, 0, 0, 0, 0.05, 1.4, 0.05).rotation.x = Math.PI / 2;
+          peca(g, "cone", 0xc8d0d8, 0, 0, -0.8, 0.25, 0.35, 0.25).rotation.x = -Math.PI / 2;
+          peca(g, "cubo", 0x7dff5a, 0, 0, 0.65, 0.3, 0.04, 0.3);
+        };
+        if (i < 2) {
+          const alc = i === 0 ? 22 : 16;
+          const g = anim(0.4, (k) => {
+            const [ax, az] = frente(1 + k * alc);
+            g.position.set(ax, y + 1.4, az);
+            po(ax, y + 1.4, az, 0x7dff5a, 1, 0.5, 0.3, 0.12);
+          });
+          g.position.set(x, y + 1.4, z); g.rotation.y = d.r;
+          flecha(g);
+        } else {
+          const [cx, cz] = frente(9);
+          onda(cx, y, cz, 0x7dff5a, 3.5, 0.6);
+          for (let j = 0; j < 24; j++) {
+            const a = Math.random() * Math.PI * 2, raio = Math.sqrt(Math.random()) * 3.5, atraso = 0.2 + Math.random() * 0.15;
+            const g = anim(0.9, (k) => {
+              const t = Math.max(0, Math.min(1, (k * 0.9 - atraso) / 0.35));
+              g.visible = t > 0;
+              g.position.y = y + 0.6 + 10 * (1 - t);
+            });
+            g.position.set(cx + Math.cos(a) * raio, y + 10, cz + Math.sin(a) * raio);
+            g.rotation.x = -Math.PI / 2; g.visible = false;
+            flecha(g);
+          }
+        }
+      }
       if (p === 5 && i === 0) {          // garras
         const g = anim(0.35, (k) => g.children.forEach((c) => { c.rotation.z = 1.6 - k * 2.2; c.material.opacity = 1 - k; }));
         const [ax, az] = frente(1.8);
@@ -4634,7 +4674,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
     }
 
     // esconde as bolas e aros antigos destes poderes
-    const CORES = [0x2f8fff, 0xd8ffd0, 0xffe27a, 0xff8a2a, 0xb020ff];
+        const CORES = [0x2f8fff, 0xd8ffd0, 0xffe27a, 0xff8a2a, 0xb020ff, 0x7dff5a];
     const juntar = scene.add.bind(scene);
     scene.add = function (...o) {
       juntar(...o);
@@ -4673,6 +4713,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       [["Investida", "avanças, 12 de dano e empurras", 10], ["Muralha", "durante 3 s levas metade do dano", 16], ["Golpe santo", "8 de dano e gasta muito guard a quem bloqueia", 12]],
       [["Machado", "atiras o machado, 12 de dano", 8], ["Grito", "stun 0,6 s a todos à tua volta", 14], ["Fúria", "a espada dá mais 25% de dano durante 4 s", 20]],
       [["Garra", "12 de dano e recuperas 12 de vida", 9], ["Sombra", "apareces nas costas do inimigo", 12], ["Inferno", "15 de dano a todos à volta e empurra", 15]],
+      [["Flecha", "8 de dano à distância", 7], ["Salto atrás", "recuas e disparas uma flecha de 4 de dano", 11], ["Chuva de flechas", "10 de dano numa zona à tua frente", 15]],
     ];
     const tela = document.getElementById("telaEquip"), caixa = document.createElement("div");
     caixa.style.cssText = "color:white;font:14px sans-serif;text-align:left;max-width:520px;margin:8px auto;padding:8px 14px;background:rgba(0,0,0,.55);border-radius:10px";

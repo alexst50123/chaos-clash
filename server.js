@@ -166,6 +166,7 @@ const HAB = {
   3: [{ cd: 10, alc: 8, segue: 0.45, raio: 2.2, d: 12, empurra: 1 }, { cd: 16, muralha: 3000 }, { cd: 12, alc: 6, centro: 2.8, raio: 3.2, d: 8, guarda: 60 }],
   4: [{ cd: 8, alc: 16, tiro: 0.55, larg: 1.5, d: 12 }, { cd: 14, alc: 6, raio: 6.3, stun: 600, atraso: 250 }, { cd: 20, furia: 4000 }],
   5: [{ cd: 9, alc: 4, centro: 1.8, raio: 2.3, d: 12, rouba: 12, atraso: 50 }, { cd: 12, alc: 14, ang: 0.7, costas: 1 }, { cd: 15, alc: 7, raio: 7, d: 15, empurra: 1 }],
+  6: [{ cd: 7, alc: 22, tiro: 0.4, larg: 1.2, d: 8 }, { cd: 11, alc: 16, tiro: 0.4, larg: 1.2, d: 4 }, { cd: 15, alc: 12, centro: 9, raio: 3.5, d: 10, atraso: 600 }],
 };
 const manda = (c, dados) => c.readyState === 1 && c.send(JSON.stringify(dados));
 
