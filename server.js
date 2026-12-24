@@ -169,10 +169,12 @@ const HAB = {
   6: [{ cd: 7, alc: 22, tiro: 0.4, larg: 1.2, d: 8 }, { cd: 11, alc: 16, tiro: 0.4, larg: 1.2, d: 4 }, { cd: 15, alc: 12, centro: 9, raio: 3.5, d: 10, atraso: 600 }],
   7: [{ cd: 9, alc: 12, centro: 8, raio: 2.2, d: 9, atraso: 400 }, { cd: 18, totem: 5 }, { cd: 15, alc: 6, raio: 6, d: 5, stun: 600, atraso: 250 }],
   8: [{ cd: 9, alc: 4, centro: 1.8, raio: 2.2, d: 7, empurra: 1, atraso: 150 }, { cd: 12, alc: 8, raio: 3, d: 8, atraso: 650 }, { cd: 20, medita: 3 }],
+  9: [{ cd: 10, alc: 12, nuvem: 3 }, { cd: 11, alc: 4, centro: 2.5, raio: 2.5, d: 7, rouba: 7, atraso: 150 }, { cd: 18, alc: 14, tiro: 0.6, larg: 1.5, praga: 6000 }],
 };
 const manda = (c, dados) => c.readyState === 1 && c.send(JSON.stringify(dados));
 
 function curar(ws, n) {
+  if (Date.now() < (ws.praga || 0)) return;   // com a praga não se cura
   ws.vida = Math.min(100, ws.vida + n);
   enviar({ t: "vida", id: ws.id, vida: ws.vida });
 }
@@ -204,6 +206,11 @@ function habilidade(quem, i) {
       curar(quem, 8); vida = quem.vida;
       if (++vezes >= h.medita) clearInterval(relogio);
     }, 1000);
+    return;
+  }
+    if (h.nuvem) {   // nuvem de veneno: 3 de dano por segundo a quem lá estiver
+    const gota = { centro: 7, raio: 3, d: 3, stun: 1, guarda: 8 };
+    for (let n = 0; n < h.nuvem; n++) setTimeout(() => atingir(quem, gota, a, 0, new Set()), 500 + n * 1000);
     return;
   }
   if (!h.alc) return;
@@ -264,6 +271,7 @@ function atingir(quem, h, inicio, t, feitos) {
     if (h.puxa) { const f = -Math.min(1, Math.max(0, n - 2) / 8); manda(alvo, { t: "voar", dx: (dx / n) * f, dz: (dz / n) * f }); }
     if (h.empurra) { manda(alvo, { t: "voar", dx: (dx / n) * 0.8, dz: (dz / n) * 0.8 }); enviar({ t: "voo", id: alvo.id }); }
     if (h.rouba) curar(quem, h.rouba);
+    if (h.praga) alvo.praga = agora + h.praga;
     if (!h.d) continue;
     alvo.vida -= Date.now() < (alvo.muralha || 0) ? Math.round(h.d / 2) : h.d;
     if (alvo.vida <= 0) {
