@@ -3572,6 +3572,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
         const o = redeOutros.get(d.id);
         for (let j = 0; j < 4; j++) faiscas(o ? o.grupo.position : player.position, j % 2 ? 0xffffff : 0x66ccff);
       }
+      if (d.t !== "vida" && d.t !== "morreu") return;
       const outro = redeOutros.get(d.id);
       const tinha = vidaAnterior.get(d.id) ?? 100;
       const dano = d.t === "morreu" ? tinha : tinha - d.vida;
