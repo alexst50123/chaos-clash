@@ -4195,7 +4195,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
         const alvos = [player.position, ...[...redeOutros.values()].map((o) => o.grupo.position)];
         for (const [id, o] of redeOutros) {
           const q = o.grupo.position;
-          if (t.meuTiro && t.vida > 0 && Math.hypot(p.x - q.x, p.z - q.z) < 1.2 && Math.abs(p.y - q.y - 1.3) < 1.8) {
+          if (t.meuTiro && t.vida > 0 && Math.hypot(p.x - q.x, p.z - q.z) < 1.7 && Math.abs(p.y - q.y - 1.3) < 1.8) {
             mandar({ t: "acerto", alvo: id, n: t.n });
             t.vida = 0;
           }
@@ -4647,7 +4647,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       [["Âncora", "8 de dano, puxa o inimigo até ti", 10], ["Onda", "8 de dano, empurra quem está à frente", 9], ["Redemoinho", "6 de dano e stun a todos à tua volta", 14]],
       [["Bola de fogo", "14 de dano à distância", 8], ["Prisão de gelo", "deixa o inimigo lento 3 s, sem dano", 12], ["Teleporte", "saltas para a frente num instante", 10]],
       [["Osso", "10 de dano à distância", 7], ["Mãos da cova", "prende o inimigo 3 s (pode atacar), sem dano", 12], ["Reerguer", "recuperas 30 de vida", 20]],
-      [["Investida", "avanças, 12 de dano e empurras", 10], ["Muralha", "durante 3 s o teu guard não parte", 16], ["Golpe santo", "8 de dano e gasta muito guard a quem bloqueia", 12]],
+      [["Investida", "avanças, 12 de dano e empurras", 10], ["Muralha", "durante 3 s levas metade do dano", 16], ["Golpe santo", "8 de dano e gasta muito guard a quem bloqueia", 12]],
       [["Machado", "atiras o machado, 12 de dano", 8], ["Grito", "stun 1 s a todos à tua volta", 14], ["Fúria", "a espada dá mais 50% de dano durante 6 s", 20]],
       [["Garra", "12 de dano e recuperas 12 de vida", 9], ["Sombra", "apareces nas costas do inimigo", 12], ["Inferno", "15 de dano a todos à volta e empurra", 15]],
     ];

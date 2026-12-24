@@ -105,7 +105,7 @@ function golpe(quem, idAlvo) {
   }
 
   // golpe em cheio
-  alvo.vida -= danoArma;
+  alvo.vida -= Date.now() < (alvo.muralha || 0) ? Math.round(danoArma / 2) : danoArma;
   const quinto = quem.combo === 5;
   const ms = quinto ? 1200 : Math.round(espera * 1000) + 100;
   alvo.stun = agora + ms;
@@ -150,7 +150,7 @@ function acerto(quem, d) {
     return enviar({ t: "guarda", id: alvo.id, g: Math.round(alvo.guarda) });
   }
   if (d.n === 2) return enviar({ t: "lento", id: alvo.id, ms: 3000 });
-  alvo.vida -= 14;
+  alvo.vida -= Date.now() < (alvo.muralha || 0) ? 7 : 14;
   alvo.stun = agora + 400;
   alvo.send(JSON.stringify({ t: "stun", ms: 400 }));
   if (alvo.vida <= 0) {
@@ -161,11 +161,12 @@ function acerto(quem, d) {
 }
 // HABILIDADES: cd = espera (s), alc = alcance, ang = quão de frente (-1 = à volta), d = dano
 const HAB = {
-  0: [{ cd: 10, alc: 14, ang: 0.9, d: 8, puxa: 1 }, { cd: 9, alc: 6, ang: 0.4, d: 8, empurra: 1 }, { cd: 14, alc: 6, ang: -1, d: 6, stun: 1200 }],
-  2: [{ cd: 7, alc: 20, ang: 0.95, d: 10 }, { cd: 12, alc: 11, maos: 1, preso: 3000 }, { cd: 20, cura: 30 }],
-  3: [{ cd: 10, alc: 8, ang: 0.8, d: 12, empurra: 1 }, { cd: 16, muralha: 3000 }, { cd: 12, alc: 4.5, ang: 0.4, d: 8, guarda: 60 }],
-  4: [{ cd: 8, alc: 16, ang: 0.92, d: 12 }, { cd: 14, alc: 6, ang: -1, stun: 1000 }, { cd: 20, furia: 6000 }],
-  5: [{ cd: 9, alc: 5, ang: 0.4, d: 12, rouba: 12, atraso: 50 }, { cd: 12, alc: 14, ang: 0.8, costas: 1 }, { cd: 15, alc: 7, ang: -1, d: 15, empurra: 1 }],
+  // tiro = segundos que o projétil demora; larg = meia largura; raio = círculo; centro = distância do centro à frente
+  0: [{ cd: 10, alc: 14, tiro: 0.4, larg: 1.6, d: 8, puxa: 1 }, { cd: 9, alc: 6, tiro: 0.7, larg: 3, d: 8, empurra: 1 }, { cd: 14, alc: 6, raio: 6, d: 6, stun: 1200 }],
+  2: [{ cd: 7, alc: 20, tiro: 0.55, larg: 1.3, d: 10 }, { cd: 12, alc: 11, maos: 1, preso: 3000 }, { cd: 20, cura: 30 }],
+  3: [{ cd: 10, alc: 8, segue: 0.45, raio: 2.2, d: 12, empurra: 1 }, { cd: 16, muralha: 3000 }, { cd: 12, alc: 6, centro: 2.8, raio: 3.2, d: 8, guarda: 60 }],
+  4: [{ cd: 8, alc: 16, tiro: 0.55, larg: 1.5, d: 12 }, { cd: 14, alc: 6, raio: 6.3, stun: 1000, atraso: 250 }, { cd: 20, furia: 6000 }],
+  5: [{ cd: 9, alc: 4, centro: 1.8, raio: 2.3, d: 12, rouba: 12, atraso: 50 }, { cd: 12, alc: 14, ang: 0.7, costas: 1 }, { cd: 15, alc: 7, raio: 7, d: 15, empurra: 1 }],
 };
 const manda = (c, dados) => c.readyState === 1 && c.send(JSON.stringify(dados));
 
@@ -183,26 +184,41 @@ function habilidade(quem, i) {
   enviar({ t: "hab", id: quem.id, p: a.p, i, x: a.x, y: a.y, z: a.z, r: a.r });
   if (h.cura) curar(quem, h.cura);
   if (h.furia) quem.furia = agora + h.furia;
-  if (h.muralha) {
-    const t = setInterval(() => (quem.guarda = 0), 100);
-    setTimeout(() => clearInterval(t), h.muralha);
-  }
-  if (h.alc) setTimeout(() => atingir(quem, h, a), h.atraso || 350);   // 350 ms para dar parry
+  if (h.muralha) quem.muralha = agora + h.muralha;   // metade do dano
+  if (!h.alc) return;
+  const duracao = h.tiro || h.segue;
+  if (!duracao) return setTimeout(() => atingir(quem, h, a), h.atraso || 350);
+  // projéteis e investida: verifica a cada 50 ms enquanto andam
+  const feitos = new Set();
+  const relogio = setInterval(() => {
+    const t = (Date.now() - agora) / 1000;
+    atingir(quem, h, a, Math.min(t, duracao), feitos);
+    if (t >= duracao) clearInterval(relogio);
+  }, 50);
 }
 
-function atingir(quem, h, inicio) {
-  const a = quem.estado, agora = Date.now();
-  if (!a || agora < (quem.stun || 0)) return;
+function acerta(h, inicio, a, b, t) {
+  const o = h.segue || (h.raio && !h.centro) ? a : inicio;   // de onde conta
+  if (Math.abs(b.y - o.y) > 3) return false;
   const fx = -Math.sin(inicio.r), fz = -Math.cos(inicio.r);
+  const x = b.x - o.x, z = b.z - o.z;
+  const frente = x * fx + z * fz, lado = Math.abs(x * fz - z * fx), dist = Math.hypot(x, z);
+  if (h.tiro) return frente > -0.5 && frente <= h.alc * (t / h.tiro) + 1 && lado <= h.larg;
+  if (h.maos) return frente >= 0 && frente <= h.alc && lado <= 1.5 + frente * 0.25;
+  if (h.centro) return Math.hypot(frente - h.centro, lado) <= h.raio;
+  if (h.raio) return dist <= h.raio;
+  return dist <= h.alc && frente / (dist || 1) >= h.ang;
+}
+
+function atingir(quem, h, inicio, t, feitos) {
+  const a = quem.estado, agora = Date.now();
+  if (!a || (!feitos && agora < (quem.stun || 0))) return;
   for (const alvo of wss.clients) {
     const b = alvo.estado;
-    if (alvo === quem || !b || b.inv) continue;
+    if (alvo === quem || !b || b.inv || (feitos && feitos.has(alvo))) continue;
+    if (!acerta(h, inicio, a, b, t)) continue;
+    if (feitos) feitos.add(alvo);
     const dx = b.x - a.x, dz = b.z - a.z, n = Math.hypot(dx, dz) || 1;
-        if (Math.abs(b.y - a.y) > 3) continue;
-    if (h.maos) {   // retângulo igual ao desenho das mãos
-      const mx = b.x - inicio.x, mz = b.z - inicio.z, frente = mx * fx + mz * fz;
-      if (frente < 0 || frente > h.alc || Math.abs(mx * fz - mz * fx) > 1.5 + frente * 0.25) continue;
-    } else if (n > h.alc || (dx * fx + dz * fz) / n < h.ang) continue;
     if (h.costas) {   // aparecer nas costas
       manda(quem, { t: "tp", x: b.x + Math.sin(b.r) * 1.8, y: b.y, z: b.z + Math.cos(b.r) * 1.8, r: b.r });
       break;
@@ -228,7 +244,7 @@ function atingir(quem, h, inicio) {
     if (h.empurra) { manda(alvo, { t: "voar", dx: (dx / n) * 0.8, dz: (dz / n) * 0.8 }); enviar({ t: "voo", id: alvo.id }); }
     if (h.rouba) curar(quem, h.rouba);
     if (!h.d) continue;
-    alvo.vida -= h.d;
+    alvo.vida -= Date.now() < (alvo.muralha || 0) ? Math.round(h.d / 2) : h.d;
     if (alvo.vida <= 0) {
       alvo.vida = 100; alvo.guarda = 0; alvo.estado = null;
       enviar({ t: "morreu", id: alvo.id, por: quem.id, nomePor: a.nome, nome: b.nome });
