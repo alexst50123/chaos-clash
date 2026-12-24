@@ -4590,7 +4590,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
         po(x, y + 0.2, z, 0x8a6a48, 30, 11, 2.5, 0.3, false);
       }
       if (p === 4 && i === 2) {          // fúria: aura vermelha
-        const g = seguir(6, (k) => {
+        const g = seguir(4, (k) => {
           const o = dono();
           if (o && Math.random() < 0.5) po(o.position.x, o.position.y + 0.2, o.position.z, 0xff2a10, 1, 1.6, 3, 0.2);
           a.scale.set(0.9 + Math.sin(k * 90) * 0.1, 0.1, 0.9 + Math.sin(k * 90) * 0.1);
@@ -4665,7 +4665,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       [["Bola de fogo", "14 de dano à distância", 8], ["Prisão de gelo", "deixa o inimigo lento 3 s, sem dano", 12], ["Teleporte", "saltas para a frente num instante", 10]],
       [["Osso", "10 de dano à distância", 7], ["Mãos da cova", "prende o inimigo 3 s (pode atacar), sem dano", 12], ["Reerguer", "recuperas 30 de vida", 20]],
       [["Investida", "avanças, 12 de dano e empurras", 10], ["Muralha", "durante 3 s levas metade do dano", 16], ["Golpe santo", "8 de dano e gasta muito guard a quem bloqueia", 12]],
-      [["Machado", "atiras o machado, 12 de dano", 8], ["Grito", "stun 1 s a todos à tua volta", 14], ["Fúria", "a espada dá mais 50% de dano durante 6 s", 20]],
+      [["Machado", "atiras o machado, 12 de dano", 8], ["Grito", "stun 1 s a todos à tua volta", 14], ["Fúria", "a espada dá mais 25% de dano durante 4 s", 20]],
       [["Garra", "12 de dano e recuperas 12 de vida", 9], ["Sombra", "apareces nas costas do inimigo", 12], ["Inferno", "15 de dano a todos à volta e empurra", 15]],
     ];
     const tela = document.getElementById("telaEquip"), caixa = document.createElement("div");

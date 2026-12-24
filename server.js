@@ -64,7 +64,7 @@ function golpe(quem, idAlvo) {
   if (Date.now() < (quem.stun || 0)) return;
   let [danoArma, espera] = ARMAS[a.s] || ARMAS.katana;
   if (quem.critico) { quem.critico = false; quem.ultimo = 0; danoArma *= 2; }
-  if (Date.now() < (quem.furia || 0)) danoArma = Math.round(danoArma * 1.5);
+  if (Date.now() < (quem.furia || 0)) danoArma = Math.round(danoArma * 1.25);
   if (Date.now() - quem.ultimo < espera * 1000 - 150) return;
   if (Math.hypot(a.x - b.x, a.z - b.z) > ALCANCE || Math.abs(a.y - b.y) > 2.5) return;
   quem.ultimo = Date.now();
@@ -165,7 +165,7 @@ const HAB = {
   0: [{ cd: 10, alc: 14, tiro: 0.4, larg: 1.6, d: 8, puxa: 1 }, { cd: 9, alc: 6, tiro: 0.7, larg: 3, d: 8, empurra: 1 }, { cd: 14, alc: 6, raio: 6, d: 6, stun: 1200 }],
   2: [{ cd: 7, alc: 20, tiro: 0.55, larg: 1.3, d: 10 }, { cd: 12, alc: 11, maos: 1, preso: 3000 }, { cd: 20, cura: 30 }],
   3: [{ cd: 10, alc: 8, segue: 0.45, raio: 2.2, d: 12, empurra: 1 }, { cd: 16, muralha: 3000 }, { cd: 12, alc: 6, centro: 2.8, raio: 3.2, d: 8, guarda: 60 }],
-  4: [{ cd: 8, alc: 16, tiro: 0.55, larg: 1.5, d: 12 }, { cd: 14, alc: 6, raio: 6.3, stun: 1000, atraso: 250 }, { cd: 20, furia: 6000 }],
+  4: [{ cd: 8, alc: 16, tiro: 0.55, larg: 1.5, d: 12 }, { cd: 14, alc: 6, raio: 6.3, stun: 1000, atraso: 250 }, { cd: 20, furia: 4000 }],
   5: [{ cd: 9, alc: 4, centro: 1.8, raio: 2.3, d: 12, rouba: 12, atraso: 50 }, { cd: 12, alc: 14, ang: 0.7, costas: 1 }, { cd: 15, alc: 7, raio: 7, d: 15, empurra: 1 }],
 };
 const manda = (c, dados) => c.readyState === 1 && c.send(JSON.stringify(dados));
