@@ -83,8 +83,8 @@ function golpe(quem, idAlvo) {
     const atual = (c) => Math.max(0, c.guarda - Math.max(0, agora - (c.levou || 0) - 2000) * 0.025);
     quem.guarda = Math.min(95, atual(quem) + 20); quem.levou = agora;
     alvo.guarda = Math.max(0, atual(alvo) - 20); alvo.levou = agora;
-    enviar({ t: "guarda", id: quem.id, g: Math.round(quem.guarda) });
-    enviar({ t: "guarda", id: alvo.id, g: Math.round(alvo.guarda) });
+        enviar({ t: "guarda", id: quem.id, g: Math.round(quem.guarda), p: 1 });
+    enviar({ t: "guarda", id: alvo.id, g: Math.round(alvo.guarda), p: 1 });
     enviar({ t: "parry", id: alvo.id });
     return;
   }

@@ -3552,10 +3552,21 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       let d; try { d = JSON.parse(ev.data); } catch { return; }
       if (d.t === "sai") vidaAnterior.delete(d.id);
             // som e faíscas quando um golpe é bloqueado
-      if (d.t === "guarda" && d.g > 0 && jaJogou) {
+            if (d.t === "guarda" && d.g > 0 && !d.p && jaJogou) {
         const o = redeOutros.get(d.id);
         somBloqueio();
         faiscas(o ? o.grupo.position : player.position, 0x9fd8ff);
+      }
+            // faíscas e clarão no parry
+      if (d.t === "parry" && jaJogou) {
+        const o = redeOutros.get(d.id), pos = o ? o.grupo.position : player.position;
+        for (let j = 0; j < 6; j++) faiscas(pos, j % 2 ? 0xffffff : 0xffd21a);
+        for (const rotation of [Math.PI / 4, -Math.PI / 4]) {
+          const s = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xfff2a0, rotation, fog: false, toneMapped: false }));
+          s.scale.set(3.2, 0.14, 1); s.position.set(pos.x, pos.y + 1.6, pos.z);
+          scene.add(s);
+          efeitos.push({ s, vx: 0, vy: 0, vz: 0, g: 0, vida: 0.18 });
+        }
       }
       if (d.t !== "vida" && d.t !== "morreu") return;
       const outro = redeOutros.get(d.id);
