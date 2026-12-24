@@ -95,8 +95,8 @@ function golpe(quem, idAlvo) {
     alvo.levou = agora;
     if (alvo.guarda >= 100) {
       alvo.guarda = 0; alvo.bloqueia = false;
-      alvo.stun = agora + 2000; alvo.quebrado = agora + 2000; alvo.parryAte = 0;
-      alvo.send(JSON.stringify({ t: "stun", ms: 2000 }));
+      alvo.stun = agora + 1200; alvo.quebrado = agora + 1200; alvo.parryAte = 0;
+      alvo.send(JSON.stringify({ t: "stun", ms: 1200 }));
       enviar({ t: "bloq", id: alvo.id, on: false });
       enviar({ t: "quebra", id: alvo.id });
     }
@@ -107,7 +107,7 @@ function golpe(quem, idAlvo) {
   // golpe em cheio
   alvo.vida -= Date.now() < (alvo.muralha || 0) ? Math.round(danoArma / 2) : danoArma;
   const quinto = quem.combo === 5;
-  const ms = quinto ? 1200 : Math.round(espera * 1000) + 100;
+  const ms = quinto ? 700 : Math.round(espera * 600) + 50;
   alvo.stun = agora + ms;
   alvo.send(JSON.stringify({ t: "stun", ms }));
   if (quinto) {
@@ -162,10 +162,10 @@ function acerto(quem, d) {
 // HABILIDADES: cd = espera (s), alc = alcance, ang = quão de frente (-1 = à volta), d = dano
 const HAB = {
   // tiro = segundos que o projétil demora; larg = meia largura; raio = círculo; centro = distância do centro à frente
-  0: [{ cd: 10, alc: 14, tiro: 0.4, larg: 1.6, d: 8, puxa: 1 }, { cd: 9, alc: 6, tiro: 0.7, larg: 3, d: 8, empurra: 1 }, { cd: 14, alc: 6, raio: 6, d: 6, stun: 1200 }],
-  2: [{ cd: 7, alc: 20, tiro: 0.55, larg: 1.3, d: 10 }, { cd: 12, alc: 11, maos: 1, preso: 3000 }, { cd: 20, cura: 30 }],
+  0: [{ cd: 10, alc: 14, tiro: 0.4, larg: 1.6, d: 8, puxa: 1 }, { cd: 9, alc: 6, tiro: 0.7, larg: 3, d: 8, empurra: 1 }, { cd: 14, alc: 6, raio: 6, d: 6, stun: 700 }],
+  2: [{ cd: 7, alc: 20, tiro: 0.55, larg: 1.3, d: 10 }, { cd: 12, alc: 11, maos: 1, preso: 2000 }, { cd: 20, cura: 30 }],
   3: [{ cd: 10, alc: 8, segue: 0.45, raio: 2.2, d: 12, empurra: 1 }, { cd: 16, muralha: 3000 }, { cd: 12, alc: 6, centro: 2.8, raio: 3.2, d: 8, guarda: 60 }],
-  4: [{ cd: 8, alc: 16, tiro: 0.55, larg: 1.5, d: 12 }, { cd: 14, alc: 6, raio: 6.3, stun: 1000, atraso: 250 }, { cd: 20, furia: 4000 }],
+  4: [{ cd: 8, alc: 16, tiro: 0.55, larg: 1.5, d: 12 }, { cd: 14, alc: 6, raio: 6.3, stun: 600, atraso: 250 }, { cd: 20, furia: 4000 }],
   5: [{ cd: 9, alc: 4, centro: 1.8, raio: 2.3, d: 12, rouba: 12, atraso: 50 }, { cd: 12, alc: 14, ang: 0.7, costas: 1 }, { cd: 15, alc: 7, raio: 7, d: 15, empurra: 1 }],
 };
 const manda = (c, dados) => c.readyState === 1 && c.send(JSON.stringify(dados));
@@ -227,8 +227,8 @@ function atingir(quem, h, inicio, t, feitos) {
     if (alvo.bloqueia) {
       alvo.guarda += h.guarda || 25; alvo.levou = agora;
       if (alvo.guarda >= 100) {
-        alvo.guarda = 0; alvo.bloqueia = false; alvo.stun = alvo.quebrado = agora + 2000;
-        manda(alvo, { t: "stun", ms: 2000 });
+        alvo.guarda = 0; alvo.bloqueia = false; alvo.stun = alvo.quebrado = agora + 1200;
+        manda(alvo, { t: "stun", ms: 1200 });
         enviar({ t: "bloq", id: alvo.id, on: false });
         enviar({ t: "quebra", id: alvo.id });
       }
@@ -236,7 +236,7 @@ function atingir(quem, h, inicio, t, feitos) {
       continue;
     }
     if (h.preso) { manda(alvo, { t: "preso", ms: h.preso }); continue; }
-    const ms = h.stun || 500;
+    const ms = h.stun || 300;
     alvo.stun = agora + ms;
     manda(alvo, { t: "stun", ms });
     if (h.lento) enviar({ t: "lento", id: alvo.id, ms: h.lento });
