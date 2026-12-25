@@ -3374,10 +3374,10 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
     document.body.appendChild(flash);
 
     function mostrarVida() {
-      const v = vidas.get(meuId) ?? 100;
+      const v = vidas.get(meuId) ?? 150;
       $m("vidaTxt").textContent = "VIDA " + v;
-      $m("vidaBarra").style.width = v + "%";
-      $m("vidaBarra").style.background = v > 40 ? "#3ddc55" : "#ff4040";
+            $m("vidaBarra").style.width = v / 1.5 + "%";
+      $m("vidaBarra").style.background = v > 60 ? "#3ddc55" : "#ff4040";
       $m("placar").textContent = "Vitórias " + minhasVitorias + " · Mortes " + minhasMortes;
     }
 
@@ -3392,7 +3392,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       if (d.t === "ola") { meuId = d.id; vidas.clear(); }
       if (d.t === "sai") vidas.delete(d.id);
       if (d.t === "vida") {
-        if (d.id === meuId && d.vida < (vidas.get(meuId) ?? 100)) {
+        if (d.id === meuId && d.vida < (vidas.get(meuId) ?? 150)) {
           flash.style.opacity = 0.45; setTimeout(() => (flash.style.opacity = 0), 100);
         }
         vidas.set(d.id, d.vida);
@@ -3433,9 +3433,9 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
           o.barra.position.y = 2.2;
           o.grupo.add(o.barra);
         }
-        const v = vidas.get(id) ?? 100;
-        o.barra.scale.set(1.2 * v / 100, 0.12, 1);
-        o.barra.material.color.set(v > 40 ? 0x3ddc55 : 0xff4040);
+        const v = vidas.get(id) ?? 150;
+        o.barra.scale.set(1.2 * v / 150, 0.12, 1);
+        o.barra.material.color.set(v > 60 ? 0x3ddc55 : 0xff4040);
       }
     })();
     mostrarVida();
@@ -3602,9 +3602,9 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       }
       if (d.t !== "vida" && d.t !== "morreu") return;
       const outro = redeOutros.get(d.id);
-      const tinha = vidaAnterior.get(d.id) ?? 100;
+      const tinha = vidaAnterior.get(d.id) ?? 150;
       const dano = d.t === "morreu" ? tinha : tinha - d.vida;
-      vidaAnterior.set(d.id, d.t === "morreu" ? 100 : d.vida);
+      vidaAnterior.set(d.id, d.t === "morreu" ? 150 : d.vida);
       if (dano <= 0 || !jaJogou) return;
       const rb = outro ? outro.rb : boneco && boneco.rb;
       const bloqueado = rb && rb.bloqueia && dano <= 9;
@@ -3969,7 +3969,7 @@ a: boneco.rb.estado, va: boneco.rb.vAtq, g: redeGolpes, ms: performance.now(), i
       let d; try { d = JSON.parse(ev.data); } catch { return; }
       if (d.t === "morreu" || d.t === "sai") { vidaDe.delete(d.id); return; }
       if (d.t !== "vida") return;
-      const dano = (vidaDe.get(d.id) ?? 100) - d.vida;
+      const dano = (vidaDe.get(d.id) ?? 150) - d.vida;
       vidaDe.set(d.id, d.vida);
       const o = redeOutros.get(d.id);
       const rb = o ? o.rb : boneco && boneco.rb;

@@ -16,7 +16,7 @@ const RECARGA_PARRY = 1200;  // ms entre tentativas de parry
 const ARMAS = {
   adaga: [6, 0.4], manoplas: [5, 0.35], rapieira: [8, 0.5], sangue: [8, 0.5], gladio: [9, 0.55], trovao: [9, 0.55],
   katana: [10, 0.65], sombra: [10, 0.65], sabre: [10, 0.65], veneno: [10, 0.65],
-  cimitarra: [11, 0.7], espada: [13, 0.8], gelo: [13, 0.8], claymore: [18, 1.15], fogo: [18, 1.15],
+  cimitarra: [11, 0.7], espada: [13, 0.8], gelo: [13, 0.8], claymore: [14, 1.15], fogo: [18, 1.15],
 };
 for (const n of ["gelo", "fogo", "sombra", "veneno", "sangue", "trovao"]) ARMAS[n][0] = 11;
 
@@ -71,7 +71,7 @@ function golpe(quem, idAlvo) {
   if (quem.bloqueia || Date.now() < (alvo.escapou || 0)) return;
   if (Date.now() < (quem.stun || 0)) return;
   let [danoArma, espera] = ARMAS[a.s] || ARMAS.katana;
-  if (quem.critico) { quem.critico = false; quem.ultimo = 0; danoArma *= 2; }
+  if (quem.critico) { quem.critico = false; quem.ultimo = 0; danoArma = Math.round(danoArma * 1.5); }
   if (Date.now() < (quem.furia || 0)) danoArma = Math.round(danoArma * 1.25);
   if (Date.now() - quem.ultimo < espera * 1000 - 150) return;
   if (Math.hypot(a.x - b.x, a.z - b.z) > ALCANCE || Math.abs(a.y - b.y) > 2.5) return;
@@ -106,7 +106,7 @@ function golpe(quem, idAlvo) {
   // golpe em cheio
   alvo.vida -= Date.now() < (alvo.muralha || 0) ? Math.round(danoArma / 2) : danoArma;
   const quinto = quem.combo === 5;
-  const ms = quinto ? 700 : Math.round(espera * 600) + 50;
+    const ms = quinto ? 700 : Math.min(500, Math.round(espera * 600) + 50);
   alvo.stun = agora + ms;
   alvo.send(JSON.stringify({ t: "stun", ms }));
   if (quinto) {
@@ -116,7 +116,7 @@ function golpe(quem, idAlvo) {
     enviar({ t: "voo", id: alvo.id });
   }
   if (alvo.vida <= 0) {
-    alvo.vida = 100; alvo.guarda = 0;
+    alvo.vida = 150; alvo.guarda = 0;
     alvo.estado = null;
     enviar({ t: "morreu", id: alvo.id, por: quem.id, nomePor: a.nome, nome: b.nome });
   }
