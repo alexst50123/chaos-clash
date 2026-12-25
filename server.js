@@ -27,7 +27,7 @@ function enviar(dados, menos) {
 
 wss.on("connection", (ws) => {
   const id = proximoId++;
-  ws.id = id; ws.vida = 100; ws.estado = null; ws.ultimo = 0;
+  ws.id = id; ws.vida = 150; ws.estado = null; ws.ultimo = 0;
   ws.bloqueia = false; ws.guarda = 0;
   ws.send(JSON.stringify({ t: "ola", id }));
 
@@ -36,7 +36,7 @@ wss.on("connection", (ws) => {
     try { d = JSON.parse(msg.toString()); } catch { return; }
     if (!d) return;
     if (d.t === "e") { ws.estado = d; enviar({ ...d, id }, ws); }
-    else if (d.t === "sai") { ws.estado = null; ws.vida = 100; enviar({ t: "sai", id }, ws); }
+    else if (d.t === "sai") { ws.estado = null; ws.vida = 150; enviar({ t: "sai", id }, ws); }
     else if (d.t === "golpe") golpe(ws, d.alvo);
     else if (d.t === "combo") ws.combo = d.n;
     else if (d.t === "hab") { if (ws.estado && Number.isFinite(d.r)) ws.estado.r = d.r; habilidade(ws, d.i); }
@@ -153,7 +153,7 @@ function acerto(quem, d) {
   alvo.stun = agora + 400;
   alvo.send(JSON.stringify({ t: "stun", ms: 400 }));
   if (alvo.vida <= 0) {
-    alvo.vida = 100; alvo.guarda = 0; alvo.estado = null;
+    alvo.vida = 150; alvo.guarda = 0; alvo.estado = null;
     enviar({ t: "morreu", id: alvo.id, por: quem.id, nomePor: a.nome, nome: b.nome });
   }
   enviar({ t: "vida", id: alvo.id, vida: alvo.vida });
@@ -175,7 +175,7 @@ const manda = (c, dados) => c.readyState === 1 && c.send(JSON.stringify(dados));
 
 function curar(ws, n) {
   if (Date.now() < (ws.praga || 0)) return;   // com a praga não se cura
-  ws.vida = Math.min(100, ws.vida + n);
+  ws.vida = Math.min(150, ws.vida + n);
   enviar({ t: "vida", id: ws.id, vida: ws.vida });
 }
 
@@ -275,7 +275,7 @@ function atingir(quem, h, inicio, t, feitos) {
     if (!h.d) continue;
     alvo.vida -= Date.now() < (alvo.muralha || 0) ? Math.round(h.d / 2) : h.d;
     if (alvo.vida <= 0) {
-      alvo.vida = 100; alvo.guarda = 0; alvo.estado = null;
+      alvo.vida = 150; alvo.guarda = 0; alvo.estado = null;
       enviar({ t: "morreu", id: alvo.id, por: quem.id, nomePor: a.nome, nome: b.nome });
     }
     enviar({ t: "vida", id: alvo.id, vida: alvo.vida });
