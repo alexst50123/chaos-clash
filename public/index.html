@@ -3154,7 +3154,7 @@
     let redeWs = null, redeGolpes = 0;
 
     function redeLigar() {
-      redeWs = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host);
+      redeWs = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
       redeWs.onmessage = (ev) => {
         let d; try { d = JSON.parse(ev.data); } catch { return; }
         try { if (d.t === "sai") redeRemover(d.id); else if (d.t === "e") redeAtualizar(d); }

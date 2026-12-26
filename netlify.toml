@@ -1,0 +1,14 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+# No build command: the client in public/ is plain HTML/JS and is published as is.
+[build]
+  publish = "public"
+
+# Netlify Server requires Node.js 24 or later.
+[build.environment]
+  NODE_VERSION = "24"
+
+# The game server (server.js) only handles the multiplayer WebSocket.
+# Everything in public/ is served from the CDN.
+[server]
+  path = "/ws"
